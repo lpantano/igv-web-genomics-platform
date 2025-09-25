@@ -53,6 +53,47 @@ The IGV-Web application will load with the custom tracks and configurations incl
 - `index.html` - Main application entry point
 - `igvwebConfig.js` - IGV-Web configuration file
 
+## Adding Custom Tracks
+
+To add custom tracks to your IGV-Web application, you can use the existing track configuration files:
+
+### Track Configuration Files
+
+The following track configuration files are available in the `resources/tracks/` directory:
+
+- **`trackRegistry.json`** - Main registry file that defines available track collections
+- **`project1_bed.json`** - Configuration for BED format tracks
+- **`project1_bigwig.json`** - Configuration for BigWig format tracks
+
+### How to Add Tracks
+
+1. **Place your data files** in the appropriate directory:
+   - For BED files: Place `.bed` files in `ATACseq/bed_files/` or create a new directory
+   - For BigWig files: Place `.bw` files in `ATACseq/bw_files/` or create a new directory
+   - For narrowPeak files: Place `.narrowPeak` files in `ATACseq/bed_files/` or create a new directory
+
+2. **Update track configurations**:
+   - Edit `project1_bed.json` to add BED track definitions
+   - Edit `project1_bigwig.json` to add BigWig track definitions
+   - Update `trackRegistry.json` to register your new track collections
+
+3. **Example track configuration**:
+   ```json
+   {
+     "name": "My Custom Track",
+     "url": "ATACseq/bed_files/my_track.bed",
+     "type": "annotation",
+     "displayMode": "EXPANDED"
+   }
+   ```
+
+4. **Restart the application** after making changes to track configurations.
+
+## Additional Resources
+
+For more information about hosting and running IGV-Web applications, see the official IGV documentation:
+- [Hosting Your Own IGV-Web](https://igv.org/doc/webapp/#Hosting/#serving-and-running-the-app)
+
 ## Notes
 
 - Large genomic data files (*.bed, *.bw, *.narrowPeak) are excluded from git tracking via .gitignore
