@@ -1,0 +1,7 @@
+# Ignore genomic data files
+*.bed
+*.bw
+*.narrowPeak
+
+# macOS system files
+.DS_Store
