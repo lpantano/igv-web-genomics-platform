@@ -3,5 +3,14 @@
 *.bw
 *.narrowPeak
 
+# Ignore data directory (contains large genomic files)
+data/
+
+# Ignore DESeq2 results and intermediate files
+*.csv
+*.tsv
+*_DE_results*
+
 # macOS system files
 .DS_Store
+hbc04693/*

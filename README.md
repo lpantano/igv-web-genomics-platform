@@ -46,7 +46,15 @@ The IGV-Web application will load with the custom tracks and configurations incl
 
 ## Repository Structure
 
-- `ATACseq/` - Contains ATAC-seq data files (bed, bigwig, and narrowPeak files)
+- `data/` - Contains project-specific genomic data organized by project:
+  - `project1_reprogramming/` - Reprogramming project data
+  - `project2_epigenetics/` - Epigenetics project data
+    - `hbc04693_atacseq/` - ATAC-seq data (BigWig files and consensus.bed)
+    - `hbc04693_rnaseq/` - RNA-seq data and DESeq2 results
+  - `project3_abcb5/` - ABCB5 project data
+- `scripts/` - Utility scripts for data processing
+  - `deseq2_to_bed.py` - Basic DESeq2 to BED converter
+  - `create_igv_bed.py` - Advanced BED creator with color coding for IGV-Web
 - `resources/` - Contains session configurations and track definitions
 - `css/` - Custom styling and FontAwesome icons
 - `img/` - Application images and logos
@@ -67,10 +75,12 @@ The following track configuration files are available in the `resources/tracks/`
 
 ### How to Add Tracks
 
-1. **Place your data files** in the appropriate directory:
-   - For BED files: Place `.bed` files in `ATACseq/bed_files/` or create a new directory
-   - For BigWig files: Place `.bw` files in `ATACseq/bw_files/` or create a new directory
-   - For narrowPeak files: Place `.narrowPeak` files in `ATACseq/bed_files/` or create a new directory
+1. **Place your data files** in the appropriate project directory:
+   - For project1_reprogramming: Place files in `data/project1_reprogramming/`
+   - For project2_epigenetics: Place files in `data/project2_epigenetics/hbc04693_atacseq/` or `data/project2_epigenetics/hbc04693_rnaseq/`
+   - For project3_abcb5: Place files in `data/project3_abcb5/`
+   - For BigWig files: Place `.bw` files in the appropriate project directory
+   - For BED/narrowPeak files: Place `.bed` or `.narrowPeak` files in the appropriate project directory
 
 2. **Update track configurations**:
    - Edit `project1_bed.json` to add BED track definitions
@@ -80,14 +90,79 @@ The following track configuration files are available in the `resources/tracks/`
 3. **Example track configuration**:
    ```json
    {
-     "name": "My Custom Track",
-     "url": "ATACseq/bed_files/my_track.bed",
+     "name": "HBC04693 ATAC-seq Peaks",
+     "url": "data/project2_epigenetics/hbc04693_atacseq/consensus.bed",
      "type": "annotation",
      "displayMode": "EXPANDED"
    }
    ```
 
 4. **Restart the application** after making changes to track configurations.
+
+## Converting DESeq2 Results to BED Format
+
+The repository includes a script to convert DESeq2 differential expression results to BED format for visualization in IGV-Web.
+
+### Using the DESeq2 to BED Converter
+
+The `scripts/deseq2_to_bed.py` script converts DESeq2 results to BED format with color coding:
+- **Orange**: Genes with p-value < 0.05 (significant)
+- **Black**: Genes with p-value ≥ 0.05 (non-significant)
+
+### Usage
+
+```bash
+python scripts/deseq2_to_bed.py input.csv output.bed
+```
+
+### Examples
+
+**Basic usage:**
+```bash
+# Convert DESeq2 results from hbc04693_rnaseq project
+python scripts/deseq2_to_bed.py data/project2_epigenetics/hbc04693_rnaseq/full_DE_results.csv data/project2_epigenetics/hbc04693_rnaseq/genes.bed
+```
+
+**Advanced usage with custom thresholds:**
+```bash
+# Use adjusted p-values and custom fold change threshold
+python scripts/create_igv_bed.py data/project2_epigenetics/hbc04693_rnaseq/full_DE_results.csv data/project2_epigenetics/hbc04693_rnaseq/hbc04693_genes.bed --pval-threshold 0.01 --fc-threshold 2.0 --use-padj
+```
+
+### Requirements
+
+- Python 3.x
+- pandas library: `pip install pandas`
+
+### Input Format
+
+The script expects a CSV file with DESeq2 results containing:
+- `gene_id` column: Gene identifiers
+- `pvalue` column: P-values from differential expression analysis
+
+### Output Format
+
+Creates a BED file with:
+- Gene coordinates (requires gene annotation lookup)
+- Color coding based on significance and fold change
+- Proper BED format for IGV-Web visualization
+
+### Color Coding System (Advanced Script)
+
+The `create_igv_bed.py` script uses a sophisticated color coding system:
+
+- **Red (255,0,0)**: Up-regulated genes (p < threshold & log2FC > FC_threshold)
+- **Blue (0,0,255)**: Down-regulated genes (p < threshold & log2FC < -FC_threshold)  
+- **Orange (255,165,0)**: Significant but low fold change (p < threshold & |log2FC| < FC_threshold)
+- **Gray (128,128,128)**: Not significant (p ≥ threshold)
+
+### Real Data Example
+
+From the hbc04693 dataset (17,034 genes):
+- **Up-regulated**: 596 genes (red)
+- **Down-regulated**: 307 genes (blue)  
+- **Significant low FC**: 4,560 genes (orange)
+- **Not significant**: 11,571 genes (gray)
 
 ## Additional Resources
 
