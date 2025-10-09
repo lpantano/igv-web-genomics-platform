@@ -1,5 +1,5 @@
 {
-  "name": "HBC04693 Epigenetics Project",
+  "label": "HBC04693 Epigenetics Project",
   "description": "ATAC-seq and RNA-seq data from HBC04693 project",
   "tracks": [
     {

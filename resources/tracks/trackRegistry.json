@@ -14,19 +14,16 @@
     "https://ftp.ncbi.nlm.nih.gov/refseq/FunctionalElements/trackhub/hub.txt"
   ],
   "hg38": [
+    "resources/tracks/hbc04693_epigenetics.json",
     "resources/tracks/project1_bed.json",
     "resources/tracks/project1_bigwig.json",
     "---",
-    "resources/tracks/hbc04693_epigenetics.json",
-    "---",
     "resources/tracks/hg38_gtex.json",
-    "https://hgdownload.soe.ucsc.edu/hubs/gtexAnalysis/hub.txt",
     "---",
     "https://ftp.ncbi.nlm.nih.gov/snp/population_frequency/TrackHub/latest/hub.txt",
     "https://ftp.ncbi.nlm.nih.gov/pub/dbVar/sandbox/dbvarhub/hub.txt",
     "https://ftp.ncbi.nlm.nih.gov/refseq/FunctionalElements/trackhub/hub.txt",
-    "resources/tracks/hg38_4dn.json",
-    "---"
+    "resources/tracks/hg38_4dn.json"
   ],
   "hg38_1kg": [
     "---",
@@ -36,12 +33,10 @@
     "https://ftp.ncbi.nlm.nih.gov/snp/population_frequency/TrackHub/latest/hub.txt",
     "https://ftp.ncbi.nlm.nih.gov/pub/dbVar/sandbox/dbvarhub/hub.txt",
     "https://ftp.ncbi.nlm.nih.gov/refseq/FunctionalElements/trackhub/hub.txt",
-    "resources/tracks/hg38_4dn.json",
-    "---"
+    "resources/tracks/hg38_4dn.json"
   ],
   "mm10": [
     "https://ftp.ncbi.nlm.nih.gov/refseq/FunctionalElements/trackhub/hub.txt",
     "resources/tracks/mm10_4dn.json"
   ]
 }
-
