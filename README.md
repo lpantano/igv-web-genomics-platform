@@ -164,6 +164,76 @@ From the hbc04693 dataset (17,034 genes):
 - **Significant low FC**: 4,560 genes (orange)
 - **Not significant**: 11,571 genes (gray)
 
+## Automated Track Pipeline
+
+This repository includes an automated pipeline for adding new projects to IGV tracks. The pipeline automatically:
+
+1. **Scans directories** for ATAC-seq (BED/BigWig files) and RNA-seq (BED files or DE_results*.csv files)
+2. **Converts files** using `scripts/create_igv_bed.py` when needed
+3. **Creates/updates project-specific JSON files** in `resources/tracks/`
+4. **Registers tracks** in the main `trackRegistry.json` for the specified genome
+
+### Quick Start
+
+Use the wrapper script for easy project addition:
+
+```bash
+./add_project_tracks.sh <project_name> <data_directory> [genome]
+```
+
+**Examples:**
+```bash
+# Add a new project with default hg38 genome
+./add_project_tracks.sh project3_abcb5 data/project3_abcb5/
+
+# Add a project with specific genome
+./add_project_tracks.sh hbc04693_epigenetics data/project2_epigenetics/ hg38
+
+# Add a mouse project
+./add_project_tracks.sh my_project /path/to/data mm10
+```
+
+### Direct Python Usage
+
+For more control, use the Python script directly:
+
+```bash
+python scripts/automate_igv_tracks.py <project_name> <data_directory> [--genome hg38] [--igv-root /path/to/igv]
+```
+
+### How It Works
+
+The automation pipeline:
+
+1. **File Discovery**: 
+   - ATAC-seq: Finds `.bed`, `.narrowPeak`, `.broadPeak`, `.bw`, `.bigwig` files
+   - RNA-seq: First looks for existing `.bed` files, then falls back to `DE_results*.csv` files
+
+2. **File Conversion**: 
+   - Automatically runs `create_igv_bed.py` on DE results CSV files
+   - Converts to BED format with color coding for differential expression
+
+3. **JSON Generation**: 
+   - Creates `resources/tracks/<project_name>.json` with all discovered tracks
+   - Updates existing JSON files if they already exist
+   - Properly formats tracks with appropriate types (annotation, wig, bed)
+
+4. **Registry Update**: 
+   - Adds the new project JSON to `trackRegistry.json`
+   - Registers tracks under the specified genome (default: hg38)
+
+### Track Types Generated
+
+- **ATAC-seq BED files**: Annotated as `bed` type for peak visualization
+- **ATAC-seq BigWig files**: Annotated as `wig` type with automatic color assignment
+- **RNA-seq BED files**: Annotated as `annotation` type with expanded display and DE gene descriptions
+
+### Requirements
+
+- Python 3.x with pandas library
+- The `scripts/create_igv_bed.py` script (included)
+- Proper directory structure with data files
+
 ## Additional Resources
 
 For more information about hosting and running IGV-Web applications, see the official IGV documentation:
@@ -173,3 +243,4 @@ For more information about hosting and running IGV-Web applications, see the off
 
 - Large genomic data files (*.bed, *.bw, *.narrowPeak) are excluded from git tracking via .gitignore
 - The application is configured to work with the included genomic datasets and custom tracks
+- The automation pipeline preserves existing track configurations when updating projects

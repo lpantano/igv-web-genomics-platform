@@ -5,7 +5,7 @@
   "dm6": [
     "resources/tracks/dm6_4dn.json"
   ],
-  "hg19" : [
+  "hg19": [
     "resources/tracks/project1_bed.json",
     "resources/tracks/project1_bigwig.json",
     "https://hgdownload.soe.ucsc.edu/hubs/gtexAnalysis/hub.txt",
