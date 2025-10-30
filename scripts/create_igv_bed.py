@@ -80,8 +80,9 @@ def process_deseq_results(df, args):
     pval_col = None
     fc_col = None
     
-    # Find gene ID column
-    for col in ['gene', 'gene_id', 'ENSEMBL_ID']:
+    # Find gene identifier/symbol column
+    # Prefer symbols when present, otherwise use IDs
+    for col in ['gene', 'gene_symbol', 'symbol', 'hgnc_symbol', 'mgi_symbol', 'gene_name', 'gene_id', 'ENSEMBL_ID', 'ensembl_gene_id']:
         if col in df.columns:
             gene_col = col
             break
@@ -132,9 +133,10 @@ def main():
     print(f"P-value threshold: {args.pval_threshold}")
     print(f"Fold change threshold: {args.fc_threshold}")
     
-    # Load data
+    # Load data (auto-detect delimiter)
     try:
-        df = pd.read_csv(args.input_file)
+        # Use Python engine with sep=None to sniff delimiter (handles CSV/TSV)
+        df = pd.read_csv(args.input_file, sep=None, engine="python")
         print(f"Loaded {len(df)} genes")
     except Exception as e:
         print(f"Error loading file: {e}")

@@ -17,6 +17,8 @@
     "resources/tracks/hbc04693_epigenetics.json",
     "resources/tracks/project1_bed.json",
     "resources/tracks/project1_bigwig.json",
+    "resources/tracks/hbc04967_epigenetics.json",
+    "resources/tracks/hbc04967_epigenetics_rnaseq.json",
     "---",
     "resources/tracks/hg38_gtex.json",
     "---",

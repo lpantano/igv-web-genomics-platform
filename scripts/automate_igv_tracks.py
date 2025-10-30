@@ -24,6 +24,7 @@ import subprocess
 import argparse
 from pathlib import Path
 from typing import List, Dict, Tuple, Optional
+import re
 
 class IGVTrackAutomation:
     def __init__(self, project_name: str, data_dir: str, genome: str = "hg38", 
@@ -53,6 +54,9 @@ class IGVTrackAutomation:
         self.create_bed_script = self.scripts_dir / "create_igv_bed.py"
         self.track_registry = self.tracks_dir / "trackRegistry.json"
         self.project_json = self.tracks_dir / f"{project_name}.json"
+        # Derive RNASEQ JSON name if an hbc rnaseq folder is detected
+        self.hbc_id = self._infer_hbc_id()
+        self.rnaseq_project_json = self.tracks_dir / f"{self.hbc_id}_rnaseq.json"
         
         # Validate paths
         if not self.data_dir.exists():
@@ -103,6 +107,68 @@ class IGVTrackAutomation:
         print(f"✓ Found {len(de_csv_files)} DE results CSV files")
         
         return bed_files, de_csv_files
+
+    def find_rnaseq_txt_files(self) -> List[Path]:
+        """Find RNA-seq DESeq2 txt files matching the nonzero_*.txt pattern."""
+        txt_files: List[Path] = []
+        patterns = [
+            "**/DESeq2_shrunkenLFCashr_norm_gene_symbol_all_nonzero_*.txt",
+            "**/*nonzero_*.txt"
+        ]
+        for pattern in patterns:
+            txt_files.extend(self.data_dir.glob(pattern))
+        # Deduplicate by resolved path
+        txt_files = list({p.resolve(): p for p in txt_files}.values())
+        print(f"✓ Found {len(txt_files)} DESeq2 .txt result files")
+        return txt_files
+
+    def _extract_contrast(self, file_path: Path) -> Optional[str]:
+        """Extract contrast between 'nonzero_' and '.txt' from filename."""
+        name = file_path.name.strip()
+        m = re.search(r"nonzero_(.+)\.txt$", name)
+        return m.group(1) if m else None
+
+    def _infer_hbc_id(self) -> str:
+        """Infer hbc id from data_dir path segments, fallback to project_name."""
+        for part in self.data_dir.parts:
+            m = re.match(r"(hbc\\d+)_rnaseq", part, re.IGNORECASE)
+            if m:
+                return m.group(1)
+        # Fallback: try plain hbcXXXX in any segment
+        for part in self.data_dir.parts:
+            m = re.match(r"(hbc\\d+)", part, re.IGNORECASE)
+            if m:
+                return m.group(1)
+        return self.project_name
+
+    def convert_rnaseq_txt_to_bed(self, txt_file: Path) -> Optional[Path]:
+        """Convert DESeq2 tab-delimited txt to BED named hbcXXX_<contrast>.bed."""
+        contrast = self._extract_contrast(txt_file)
+        if not contrast:
+            print(f"✗ Could not parse contrast from {txt_file.name}")
+            return None
+
+        bed_name = f"{self.hbc_id}_{contrast}.bed"
+        bed_file = txt_file.parent / bed_name
+
+        print(f"Converting {txt_file.name} -> {bed_name} ...")
+        try:
+            cmd = [
+                sys.executable,
+                str(self.create_bed_script),
+                str(txt_file),
+                str(bed_file),
+                "--pval-threshold", "0.05",
+                "--fc-threshold", "1.5"
+            ]
+            subprocess.run(cmd, capture_output=True, text=True, check=True)
+            print(f"✓ Created {bed_name}")
+            return bed_file
+        except subprocess.CalledProcessError as e:
+            print(f"✗ Error converting {txt_file.name}: {e}")
+            print(f"  stdout: {e.stdout}")
+            print(f"  stderr: {e.stderr}")
+            return None
     
     def convert_de_to_bed(self, csv_file: Path) -> Optional[Path]:
         """Convert DE results CSV to BED format using create_igv_bed.py."""
@@ -226,6 +292,61 @@ class IGVTrackAutomation:
             json.dump(data, f, indent=2)
         
         print(f"✓ Total tracks in JSON: {len(data['tracks'])}")
+
+    def create_or_update_rnaseq_json(self, rna_beds: List[Path]) -> None:
+        """Create/update the RNASEQ-only JSON using naming hbcXXXX_rnaseq.json."""
+        tracks: List[Dict] = []
+        for bed_file in rna_beds:
+            track = self.create_track_entry(bed_file, "annotation")
+            track["name"] = bed_file.stem  # preserve hbcXXX_contrast
+            track["description"] = "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+            track["height"] = 120
+            tracks.append(track)
+
+        if self.rnaseq_project_json.exists():
+            with open(self.rnaseq_project_json, 'r') as f:
+                data = json.load(f)
+            existing = data.get("tracks", [])
+            existing_urls = {t.get("url") for t in existing}
+            for t in tracks:
+                if t["url"] not in existing_urls:
+                    existing.append(t)
+            data["tracks"] = existing
+            print(f"✓ Updated RNASEQ JSON: {self.rnaseq_project_json.name}")
+        else:
+            data = {
+                "label": f"{self.hbc_id} RNA-seq",
+                "description": f"RNA-seq contrasts for {self.hbc_id}",
+                "tracks": tracks
+            }
+            print(f"✓ Created RNASEQ JSON: {self.rnaseq_project_json.name}")
+
+        with open(self.rnaseq_project_json, 'w') as f:
+            json.dump(data, f, indent=2)
+
+    def update_registry_with_rnaseq(self) -> None:
+        if not self.track_registry.exists():
+            raise FileNotFoundError(f"trackRegistry.json not found: {self.track_registry}")
+        with open(self.track_registry, 'r') as f:
+            registry = json.load(f)
+        if self.genome not in registry:
+            registry[self.genome] = []
+        project_json_rel = f"resources/tracks/{self.hbc_id}_rnaseq.json"
+        if project_json_rel not in registry[self.genome]:
+            genome_tracks = registry[self.genome]
+            insert_index = 0
+            for i, track in enumerate(genome_tracks):
+                if track == "---":
+                    insert_index = i
+                    break
+                insert_index = i + 1
+            genome_tracks.insert(insert_index, project_json_rel)
+            registry[self.genome] = genome_tracks
+            print(f"✓ Added {project_json_rel} to {self.genome} in trackRegistry.json")
+        else:
+            print(f"✓ {project_json_rel} already exists in {self.genome} registry")
+        with open(self.track_registry, 'w') as f:
+            json.dump(registry, f, indent=2)
     
     def update_track_registry(self) -> None:
         """Update trackRegistry.json to include the new project tracks."""
@@ -281,6 +402,7 @@ class IGVTrackAutomation:
             # Step 2: Find RNA-seq files
             print("\n📁 Step 2: Scanning for RNA-seq files...")
             rna_beds, de_csv_files = self.find_rna_files()
+            rnaseq_txt_files = self.find_rnaseq_txt_files()
             
             # Step 3: Convert DE CSV files to BED if needed
             if de_csv_files:
@@ -289,14 +411,27 @@ class IGVTrackAutomation:
                     bed_file = self.convert_de_to_bed(csv_file)
                     if bed_file:
                         rna_beds.append(bed_file)
+            # Step 3b: Convert DE txt files to BED with naming convention
+            if rnaseq_txt_files:
+                print(f"\n🔄 Step 3b: Converting {len(rnaseq_txt_files)} DESeq2 txt files to BED...")
+                for txt_file in rnaseq_txt_files:
+                    bed_file = self.convert_rnaseq_txt_to_bed(txt_file)
+                    if bed_file:
+                        rna_beds.append(bed_file)
             
             # Step 4: Create or update project JSON
             print(f"\n📝 Step 4: Creating/updating project JSON file...")
             self.create_or_update_project_json(atac_beds, atac_bws, rna_beds)
+            # Step 4b: Create/update RNASEQ-only JSON
+            if rna_beds:
+                self.create_or_update_rnaseq_json(rna_beds)
             
             # Step 5: Update track registry
             print(f"\n📋 Step 5: Updating track registry...")
             self.update_track_registry()
+            # Step 5b: Register RNASEQ JSON as well
+            if rna_beds:
+                self.update_registry_with_rnaseq()
             
             print(f"\n✅ Pipeline completed successfully!")
             print(f"✓ Project JSON: {self.project_json}")

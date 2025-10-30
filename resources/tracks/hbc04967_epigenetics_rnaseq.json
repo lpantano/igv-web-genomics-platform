@@ -1,0 +1,54 @@
+{
+  "label": "hbc04967_epigenetics RNA-seq",
+  "description": "RNA-seq contrasts for hbc04967_epigenetics",
+  "tracks": [
+    {
+      "type": "annotation",
+      "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_Dox_vs_TGFB1.bed",
+      "name": "hbc04967_epigenetics_Dox_vs_TGFB1",
+      "displayMode": "EXPANDED",
+      "height": 120,
+      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+    },
+    {
+      "type": "annotation",
+      "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_Dox_vs_TGFB1_and_Dox.bed",
+      "name": "hbc04967_epigenetics_Dox_vs_TGFB1_and_Dox",
+      "displayMode": "EXPANDED",
+      "height": 120,
+      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+    },
+    {
+      "type": "annotation",
+      "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_Dox_vs_naive.bed",
+      "name": "hbc04967_epigenetics_Dox_vs_naive",
+      "displayMode": "EXPANDED",
+      "height": 120,
+      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+    },
+    {
+      "type": "annotation",
+      "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_TGFB1_vs_naive.bed",
+      "name": "hbc04967_epigenetics_TGFB1_vs_naive",
+      "displayMode": "EXPANDED",
+      "height": 120,
+      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+    },
+    {
+      "type": "annotation",
+      "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_TGFB1_vs_TGFB1_and_Dox.bed",
+      "name": "hbc04967_epigenetics_TGFB1_vs_TGFB1_and_Dox",
+      "displayMode": "EXPANDED",
+      "height": 120,
+      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+    },
+    {
+      "type": "annotation",
+      "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_TGFB1_and_Dox_vs_naive.bed",
+      "name": "hbc04967_epigenetics_TGFB1_and_Dox_vs_naive",
+      "displayMode": "EXPANDED",
+      "height": 120,
+      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+    }
+  ]
+}
