@@ -5,50 +5,50 @@
     {
       "type": "annotation",
       "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_Dox_vs_TGFB1.bed",
-      "name": "hbc04967_epigenetics_Dox_vs_TGFB1",
+      "name": "RNA-seq Hbc04967 Epigenetics Dox Vs Tgfb1",
       "displayMode": "EXPANDED",
       "height": 120,
-      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+      "description": "Differentially expressed genes: Red=Up, Blue=Down, Orange=Significant, Gray=Not significant"
     },
     {
       "type": "annotation",
       "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_Dox_vs_TGFB1_and_Dox.bed",
-      "name": "hbc04967_epigenetics_Dox_vs_TGFB1_and_Dox",
+      "name": "RNA-seq Hbc04967 Epigenetics Dox Vs Tgfb1 And Dox",
       "displayMode": "EXPANDED",
       "height": 120,
-      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+      "description": "Differentially expressed genes: Red=Up, Blue=Down, Orange=Significant, Gray=Not significant"
     },
     {
       "type": "annotation",
       "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_Dox_vs_naive.bed",
-      "name": "hbc04967_epigenetics_Dox_vs_naive",
+      "name": "RNA-seq Hbc04967 Epigenetics Dox Vs Naive",
       "displayMode": "EXPANDED",
       "height": 120,
-      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+      "description": "Differentially expressed genes: Red=Up, Blue=Down, Orange=Significant, Gray=Not significant"
     },
     {
       "type": "annotation",
       "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_TGFB1_vs_naive.bed",
-      "name": "hbc04967_epigenetics_TGFB1_vs_naive",
+      "name": "RNA-seq Hbc04967 Epigenetics Tgfb1 Vs Naive",
       "displayMode": "EXPANDED",
       "height": 120,
-      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+      "description": "Differentially expressed genes: Red=Up, Blue=Down, Orange=Significant, Gray=Not significant"
     },
     {
       "type": "annotation",
       "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_TGFB1_vs_TGFB1_and_Dox.bed",
-      "name": "hbc04967_epigenetics_TGFB1_vs_TGFB1_and_Dox",
+      "name": "RNA-seq Hbc04967 Epigenetics Tgfb1 Vs Tgfb1 And Dox",
       "displayMode": "EXPANDED",
       "height": 120,
-      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+      "description": "Differentially expressed genes: Red=Up, Blue=Down, Orange=Significant, Gray=Not significant"
     },
     {
       "type": "annotation",
       "url": "data/project2_epigenetics/hbc04967_rnaseq/hbc04967_epigenetics_TGFB1_and_Dox_vs_naive.bed",
-      "name": "hbc04967_epigenetics_TGFB1_and_Dox_vs_naive",
+      "name": "RNA-seq Hbc04967 Epigenetics Tgfb1 And Dox Vs Naive",
       "displayMode": "EXPANDED",
       "height": 120,
-      "description": "DE genes (Red=Up, Blue=Down, Orange=Significant, Gray=Not significant)"
+      "description": "Differentially expressed genes: Red=Up, Blue=Down, Orange=Significant, Gray=Not significant"
     }
   ]
 }
