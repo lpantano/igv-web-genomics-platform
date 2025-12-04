@@ -59,14 +59,18 @@ class IGVTrackAutomation:
         self.project_json = self.tracks_dir / f"{project_name}.json"
         self.project_csv = self.tracks_dir / f"{project_name}.csv"
         
-        # Look for default ortholog and annotation files
-        self.default_ortholog = self.igv_root / "data" / "human_mouse_orthologs.csv"
+        # Look for default ortholog and annotation files (check annotation/ first, then data/)
+        self.default_ortholog = self.igv_root / "annotation" / "human_mouse_orthologs.csv"
         if not self.default_ortholog.exists():
-            self.default_ortholog = None
+            self.default_ortholog = self.igv_root / "data" / "human_mouse_orthologs.csv"
+            if not self.default_ortholog.exists():
+                self.default_ortholog = None
         
-        self.default_annotation = self.igv_root / "data" / "gene_position.csv"
+        self.default_annotation = self.igv_root / "annotation" / "gene_position.csv"
         if not self.default_annotation.exists():
-            self.default_annotation = None
+            self.default_annotation = self.igv_root / "data" / "gene_position.csv"
+            if not self.default_annotation.exists():
+                self.default_annotation = None
         
         # Validate paths
         if not self.data_dir.exists():
