@@ -410,11 +410,15 @@ def process_deseq_results(df: pd.DataFrame, args,
     return bed_entries
 
 def find_default_ortholog_file(script_dir: Path) -> Optional[Path]:
-    """Look for default ortholog file in data/ directory relative to script location."""
+    """Look for default ortholog file in data/ or annotation/ directory relative to script location."""
     # Try multiple possible locations
     possible_paths = [
+        script_dir.parent / "annotation" / "human_mouse_orthologs.csv",
+        script_dir.parent / "annotation" / "human_mouse_orthologs.tsv",
         script_dir.parent / "data" / "human_mouse_orthologs.csv",
         script_dir.parent / "data" / "human_mouse_orthologs.tsv",
+        Path("annotation") / "human_mouse_orthologs.csv",
+        Path("annotation") / "human_mouse_orthologs.tsv",
         Path("data") / "human_mouse_orthologs.csv",
         Path("data") / "human_mouse_orthologs.tsv",
     ]
@@ -425,12 +429,18 @@ def find_default_ortholog_file(script_dir: Path) -> Optional[Path]:
 
 
 def find_default_annotation_file(script_dir: Path) -> Optional[Path]:
-    """Look for default gene coordinates file in data/ directory."""
+    """Look for default gene coordinates file in annotation/ or data/ directory."""
     possible_paths = [
+        script_dir.parent / "annotation" / "gene_position.csv",
+        script_dir.parent / "annotation" / "gene_position.tsv",
+        script_dir.parent / "annotation" / "gene_coordinates.csv",
+        script_dir.parent / "annotation" / "gene_coordinates.tsv",
         script_dir.parent / "data" / "gene_position.csv",
         script_dir.parent / "data" / "gene_position.tsv",
         script_dir.parent / "data" / "gene_coordinates.csv",
         script_dir.parent / "data" / "gene_coordinates.tsv",
+        Path("annotation") / "gene_position.csv",
+        Path("annotation") / "gene_position.tsv",
         Path("data") / "gene_position.csv",
         Path("data") / "gene_position.tsv",
     ]

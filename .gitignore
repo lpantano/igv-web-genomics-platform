@@ -11,6 +11,10 @@ data/
 *.tsv
 *_DE_results*
 
+# Exception: Allow annotation files (needed for gene coordinate mapping)
+!annotation/*.csv
+!annotation/*.tsv
+
 # macOS system files
 .DS_Store
 hbc04693/*
