@@ -82,21 +82,13 @@ The following track configuration files are available in the `resources/tracks/`
    - For BigWig files: Place `.bw` files in the appropriate project directory
    - For BED/narrowPeak files: Place `.bed` or `.narrowPeak` files in the appropriate project directory
 
-2. **Update track configurations**:
-   - Edit `project1_bed.json` to add BED track definitions
-   - Edit `project1_bigwig.json` to add BigWig track definitions
-   - Update `trackRegistry.json` to register your new track collections
+2. **Convert DEG results to BED files**
+   - `python scripts/create_igv_bed.py data/project2_epigenetics/hbc04693_rnaseq/full_DE_results.csv data/project2_epigenetics/hbc04693_rnaseq/hbc04693_genes.bed --species human`
+   - Add command to `scripts/history_cmd.sh`
 
-3. **Example track configuration**:
-   ```json
-   {
-     "name": "HBC04693 ATAC-seq Peaks",
-     "url": "data/project2_epigenetics/hbc04693_atacseq/consensus.bed",
-     "type": "annotation",
-     "displayMode": "EXPANDED"
-   }
-   ```
-
+3. **Update Tracks**:
+   - `python scripts/automate_igv_tracks.py <project_name> <data_directory>`
+   
 4. **Restart the application** after making changes to track configurations.
 
 ## Converting DESeq2 Results to BED Format
