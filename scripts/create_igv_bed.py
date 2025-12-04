@@ -21,15 +21,15 @@ from typing import Dict, Optional, Tuple
 import pandas as pd
 
 GENE_ID_CANDIDATES = [
-    'ensembl_gene_id', 'gene_id', 'ENSEMBL_ID', 'EnsemblID',
-    'GeneID', 'gene', 'id'
+    'ensembl_gene_id', 'gene_id', 'ensembl_id', 'ensemblid',
+    'geneid', 'gene', 'id'
 ]
 GENE_SYMBOL_CANDIDATES = [
     'gene_symbol', 'symbol', 'hgnc_symbol', 'mgi_symbol',
     'gene_name', 'hgnc', 'mgi', 'name'
 ]
-PVAL_COLUMNS = ['padj', 'pvalue', 'pval', 'p_value', 'PValue']
-FC_COLUMNS = ['log2FoldChange', 'logFC', 'log2FC', 'logFC_mean']
+PVAL_COLUMNS = ['padj', 'pvalue', 'pval', 'p_value', 'pvalue']
+FC_COLUMNS = ['log2foldchange', 'logfc', 'log2fc', 'logfc_mean']
 MOUSE_PREFIXES = ('ENSMUSG',)
 HUMAN_PREFIXES = ('ENSG',)
 
@@ -93,16 +93,18 @@ def detect_species(df: pd.DataFrame, gene_id_col: Optional[str],
 
 
 def load_table(path: Path) -> pd.DataFrame:
-    return pd.read_csv(path, sep=None, engine='python')
+    df = pd.read_csv(path, sep=None, engine='python')
+    df.columns = df.columns.str.lower()
+    return df
 
 
 class OrthologMapper:
     """Translate mouse genes to human genes using a precomputed mapping table."""
 
-    MOUSE_SYMBOL_COLS = ['mouse_symbol', 'mouse_Symbol', 'mouseGene', 'mouse_gene', 'mgi_symbol', 'mgi']
-    MOUSE_ENSEMBL_COLS = ['mouse_ensembl', 'mouse_EnsemblID', 'mouse_ensembl_gene', 'ensembl_mouse', 'mouse_ensembl_gene_id']
-    HUMAN_SYMBOL_COLS = ['human_symbol', 'human_Symbol', 'humanGene', 'human_gene', 'hgnc_symbol', 'gene_symbol', 'symbol']
-    HUMAN_ENSEMBL_COLS = ['human_ensembl', 'human_EnsemblID', 'ensembl_gene_id', 'human_ensembl_gene_id', 'ensembl_human']
+    MOUSE_SYMBOL_COLS = ['mouse_symbol', 'mouse_symbol', 'mousegene', 'mouse_gene', 'mgi_symbol', 'mgi']
+    MOUSE_ENSEMBL_COLS = ['mouse_ensembl', 'mouse_ensemblid', 'mouse_ensembl_gene', 'ensembl_mouse', 'mouse_ensembl_gene_id']
+    HUMAN_SYMBOL_COLS = ['human_symbol', 'human_symbol', 'humangene', 'human_gene', 'hgnc_symbol', 'gene_symbol', 'symbol']
+    HUMAN_ENSEMBL_COLS = ['human_ensembl', 'human_ensemblid', 'ensembl_gene_id', 'human_ensembl_gene_id', 'ensembl_human']
 
     def __init__(self, mapping_path: str):
         self.path = Path(mapping_path)
@@ -173,7 +175,7 @@ class AnnotationLookup:
     """Lookup gene coordinates from a human annotation table."""
 
     SYMBOL_COLS = ['gene_symbol', 'symbol', 'hgnc_symbol', 'gene_name', 'name', 'external_gene_name']
-    ENSEMBL_COLS = ['ensembl_gene_id', 'gene_id', 'ENSEMBL_ID', 'human_ensembl']
+    ENSEMBL_COLS = ['ensembl_gene_id', 'gene_id', 'ensembl_id', 'human_ensembl']
     CHR_COLS = ['chr', 'chrom', 'chromosome', 'seqname', 'chromosome_name']
     START_COLS = ['start', 'txStart', 'chromStart', 'start_position']
     END_COLS = ['end', 'txEnd', 'chromEnd', 'end_position']
@@ -267,37 +269,36 @@ class AnnotationLookup:
 def create_gene_bed_entry(display_name: str, chr_name: str, start: int, end: int, strand: str,
                           pvalue: float, log2fc: float, pval_threshold: float = 0.05,
                           fc_threshold: float = 1.5, human_gene: Optional[str] = None) -> str:
-    """Create a BED entry for a gene with color coding and optional human alias."""
+    """Create a BED9 entry for IGV-Web with color coding."""
 
     if pvalue < pval_threshold:
         if abs(log2fc) >= fc_threshold:
             if log2fc > 0:
-                color = "255,0,0"
-                score = min(int(-10 * pvalue), 1000)
+                color = "255,0,0"  # Red for up-regulated
+                score = 1000
             else:
-                color = "0,0,255"
-                score = min(int(-10 * pvalue), 1000)
+                color = "0,0,255"  # Blue for down-regulated
+                score = 1000
         else:
-            color = "255,165,0"
-            score = min(int(-5 * pvalue), 500)
+            color = "255,165,0"  # Orange for significant but low FC
+            score = 500
     else:
-        color = "128,128,128"
+        color = "128,128,128"  # Gray for not significant
         score = 100
     
+    # BED9 format for IGV-Web: chr start end name score strand thickStart thickEnd itemRgb
+    # IGV-Web supports BED9 with RGB colors better than BED12
     columns = [
-        chr_name,
-        str(int(start)),
-        str(int(end)),
-        display_name,
-        str(score),
-        strand or '+',
-        str(int(start)),
-        str(int(end)),
-        color,
+        chr_name,                # 1. chrom
+        str(int(start)),         # 2. chromStart
+        str(int(end)),           # 3. chromEnd
+        display_name,            # 4. name
+        str(score),              # 5. score
+        strand or '+',           # 6. strand
+        str(int(start)),         # 7. thickStart
+        str(int(end)),           # 8. thickEnd
+        color,                   # 9. itemRgb (RGB color)
     ]
-
-    if human_gene:
-        columns.append(f"humanGene={human_gene}")
 
     return "\t".join(columns)
 
@@ -347,10 +348,13 @@ def process_deseq_results(df: pd.DataFrame, args,
     print(f"Detected species: {species}")
     if species == 'mouse':
         if not ortholog_mapper:
-            print("Warning: mouse dataset detected but no ortholog map provided. "
-                  "Mouse genes will remain unmapped and use synthetic coordinates.")
+            print("Error: Mouse dataset detected but no ortholog map available.")
+            print("Mouse genes cannot be mapped to human coordinates without an ortholog mapping file.")
+            print("Please provide --ortholog-map or ensure the default ortholog file exists in the annotation/ directory.")
+            sys.exit(1)
         if not annotation_lookup:
-            print("Note: Provide --human-annotation for real human coordinates.")
+            print("Warning: No human annotation file found. Genes will use synthetic coordinates.")
+            print("For real human coordinates, provide --human-annotation or add gene_position.csv to annotation/ directory.")
 
     print(f"Using gene ID column: {gene_id_col}")
     print(f"Using gene symbol column: {gene_symbol_col}")
@@ -376,10 +380,12 @@ def process_deseq_results(df: pd.DataFrame, args,
                     mapped_symbol, mapped_ensembl = ortholog_mapper.map_to_human(mouse_symbol, mouse_ensembl)
                     human_symbol = mapped_symbol
                     human_ensembl = mapped_ensembl
-                if human_symbol:
-                    display_label = f"{display_name} ({human_symbol})"
-                else:
-                    display_label = display_name
+                
+                # Skip genes that cannot be mapped to human
+                if not human_symbol:
+                    continue
+                    
+                display_label = f"{human_symbol}"
             else:
                 display_label = display_name
 
@@ -410,11 +416,15 @@ def process_deseq_results(df: pd.DataFrame, args,
     return bed_entries
 
 def find_default_ortholog_file(script_dir: Path) -> Optional[Path]:
-    """Look for default ortholog file in data/ directory relative to script location."""
+    """Look for default ortholog file in annotation/ directory relative to script location."""
     # Try multiple possible locations
     possible_paths = [
+        script_dir.parent / "annotation" / "human_mouse_orthologs.csv",
+        script_dir.parent / "annotation" / "human_mouse_orthologs.tsv",
         script_dir.parent / "data" / "human_mouse_orthologs.csv",
         script_dir.parent / "data" / "human_mouse_orthologs.tsv",
+        Path("annotation") / "human_mouse_orthologs.csv",
+        Path("annotation") / "human_mouse_orthologs.tsv",
         Path("data") / "human_mouse_orthologs.csv",
         Path("data") / "human_mouse_orthologs.tsv",
     ]
@@ -425,12 +435,18 @@ def find_default_ortholog_file(script_dir: Path) -> Optional[Path]:
 
 
 def find_default_annotation_file(script_dir: Path) -> Optional[Path]:
-    """Look for default gene coordinates file in data/ directory."""
+    """Look for default gene coordinates file in annotation/ directory."""
     possible_paths = [
+        script_dir.parent / "annotation" / "gene_position.csv",
+        script_dir.parent / "annotation" / "gene_position.tsv",
+        script_dir.parent / "annotation" / "gene_coordinates.csv",
+        script_dir.parent / "annotation" / "gene_coordinates.tsv",
         script_dir.parent / "data" / "gene_position.csv",
         script_dir.parent / "data" / "gene_position.tsv",
         script_dir.parent / "data" / "gene_coordinates.csv",
         script_dir.parent / "data" / "gene_coordinates.tsv",
+        Path("annotation") / "gene_position.csv",
+        Path("annotation") / "gene_position.tsv",
         Path("data") / "gene_position.csv",
         Path("data") / "gene_position.tsv",
     ]
@@ -451,6 +467,8 @@ def main():
     try:
         # Use Python engine with sep=None to sniff delimiter (handles CSV/TSV)
         df = pd.read_csv(args.input_file, sep=None, engine="python")
+        # Convert column headers to lowercase
+        df.columns = df.columns.str.lower()
         print(f"Loaded {len(df)} genes")
     except Exception as e:
         print(f"Error loading file: {e}")
@@ -497,16 +515,18 @@ def main():
     # Process data
     bed_entries = process_deseq_results(df, args, ortholog_mapper, annotation_lookup)
     
-    # Write BED file
+    # Write BED file with track line to enable itemRgb colors
     with open(args.output_file, 'w') as f:
-        f.write('# BED file for IGV-Web visualization\n')
+        # Add track line to tell IGV to use itemRgb colors
+        f.write('track name="DE Genes" itemRgb="On"\n')
+        f.write('# BED9 file for IGV-Web visualization\n')
         f.write('# Generated from DESeq2 results\n')
         f.write('# Color coding:\n')
         f.write('#   Red: Up-regulated (p < {} & |log2FC| >= {})\n'.format(args.pval_threshold, args.fc_threshold))
         f.write('#   Blue: Down-regulated (p < {} & |log2FC| >= {})\n'.format(args.pval_threshold, args.fc_threshold))
         f.write('#   Orange: Significant but low FC (p < {} & |log2FC| < {})\n'.format(args.pval_threshold, args.fc_threshold))
         f.write('#   Gray: Not significant (p >= {})\n'.format(args.pval_threshold))
-        f.write('# Format: chr start end name score strand thickStart thickEnd itemRgb [humanGene=alias]\n')
+        f.write('# Format: BED9 (chr start end name score strand thickStart thickEnd itemRgb)\n')
         
         for entry in bed_entries:
             f.write(entry + '\n')

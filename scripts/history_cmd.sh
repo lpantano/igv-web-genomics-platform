@@ -1,0 +1,21 @@
+python scripts/create_igv_bed.py data/project2_epigenetics/hbc04693_rnaseq/full_DE_results.csv data/project2_epigenetics/hbc04693_rnaseq/hbc04693_genes.bed --species human
+
+
+python scripts/create_igv_bed.py data/project2_epigenetics/hbc04967_rnaseq/DESeq2_shrunkenLFCashr_norm_gene_symbol_all_nonzero_Dox_vs_naive.txt \
+ data/project2_epigenetics/hbc04967_rnaseq/hbc04967_Dox_vs_naive.bed --species mouse
+
+ python scripts/create_igv_bed.py data/project2_epigenetics/hbc04967_rnaseq/DESeq2_shrunkenLFCashr_norm_gene_symbol_all_nonzero_Dox_vs_TGFB1.txt \
+ data/project2_epigenetics/hbc04967_rnaseq/hbc04967_Dox_vs_TGFB1.bed --species mouse
+
+ python scripts/create_igv_bed.py data/project2_epigenetics/hbc04967_rnaseq/DESeq2_shrunkenLFCashr_norm_gene_symbol_all_nonzero_Dox_vs_TGFB1_and_Dox.txt \
+ data/project2_epigenetics/hbc04967_rnaseq/hbc04967_Dox_vs_TGFB1_and_Dox.bed --species mouse
+
+
+ python scripts/create_igv_bed.py data/project2_epigenetics/hbc04967_rnaseq/DESeq2_shrunkenLFCashr_norm_gene_symbol_all_nonzero_TGFB1_vs_naive.txt \
+ data/project2_epigenetics/hbc04967_rnaseq/hbc04967_TGFB1_vs_naive.bed --species mouse
+
+  python scripts/create_igv_bed.py data/project2_epigenetics/hbc04967_rnaseq/DESeq2_shrunkenLFCashr_norm_gene_symbol_all_nonzero_TGFB1_vs_TGFB1_and_Dox.txt \
+ data/project2_epigenetics/hbc04967_rnaseq/hbc04967_TGFB1_vs_TGFB1_and_Dox.bed --species mouse
+
+   python scripts/create_igv_bed.py data/project2_epigenetics/hbc04967_rnaseq/DESeq2_shrunkenLFCashr_norm_gene_symbol_all_nonzero_TGFB1_and_Dox_vs_naive.txt \
+ data/project2_epigenetics/hbc04967_rnaseq/hbc04967_TGFB1_and_Dox_vs_naive.bed --species mouse

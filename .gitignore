@@ -4,7 +4,7 @@
 *.narrowPeak
 
 # Ignore data directory (contains large genomic files)
-data/
+data/**
 
 # Ignore DESeq2 results and intermediate files
 *.csv
@@ -13,4 +13,6 @@ data/
 
 # macOS system files
 .DS_Store
-hbc04693/*
+hbc04693/*# pixi environments
+.pixi/*
+!.pixi/config.toml
