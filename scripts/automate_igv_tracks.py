@@ -58,6 +58,15 @@ class IGVTrackAutomation:
         self.hbc_id = self._infer_hbc_id()
         self.rnaseq_project_json = self.tracks_dir / f"{self.hbc_id}_rnaseq.json"
         
+        # Look for default ortholog and annotation files
+        self.default_ortholog = self.igv_root / "data" / "human_mouse_orthologs.csv"
+        if not self.default_ortholog.exists():
+            self.default_ortholog = None
+        
+        self.default_annotation = self.igv_root / "data" / "gene_position.csv"
+        if not self.default_annotation.exists():
+            self.default_annotation = None
+        
         # Validate paths
         if not self.data_dir.exists():
             raise FileNotFoundError(f"Data directory not found: {self.data_dir}")
@@ -161,6 +170,11 @@ class IGVTrackAutomation:
                 "--pval-threshold", "0.05",
                 "--fc-threshold", "1.5"
             ]
+            # Add ortholog map and annotation if available (script will auto-detect, but explicit is clearer)
+            if self.default_ortholog and self.default_ortholog.exists():
+                cmd.extend(["--ortholog-map", str(self.default_ortholog)])
+            if self.default_annotation and self.default_annotation.exists():
+                cmd.extend(["--human-annotation", str(self.default_annotation)])
             subprocess.run(cmd, capture_output=True, text=True, check=True)
             print(f"✓ Created {bed_name}")
             return bed_file
@@ -187,6 +201,11 @@ class IGVTrackAutomation:
                 "--pval-threshold", "0.05",
                 "--fc-threshold", "1.5"
             ]
+            # Add ortholog map and annotation if available
+            if self.default_ortholog and self.default_ortholog.exists():
+                cmd.extend(["--ortholog-map", str(self.default_ortholog)])
+            if self.default_annotation and self.default_annotation.exists():
+                cmd.extend(["--human-annotation", str(self.default_annotation)])
             
             result = subprocess.run(cmd, capture_output=True, text=True, check=True)
             print(f"✓ Successfully converted {csv_file.name}")
