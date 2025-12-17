@@ -1,6 +1,7 @@
 {
   "hg38": [
     "resources/tracks/project2_epigenetics.json",
+    "resources/tracks/project3_abcb5.json",
     "---",
     "resources/tracks/hg38_gtex.json",
     "---",

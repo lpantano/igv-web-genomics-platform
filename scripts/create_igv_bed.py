@@ -28,8 +28,8 @@ GENE_SYMBOL_CANDIDATES = [
     'gene_symbol', 'symbol', 'hgnc_symbol', 'mgi_symbol',
     'gene_name', 'hgnc', 'mgi', 'name'
 ]
-PVAL_COLUMNS = ['padj', 'pvalue', 'pval', 'p_value', 'pvalue']
-FC_COLUMNS = ['log2foldchange', 'logfc', 'log2fc', 'logfc_mean']
+PVAL_COLUMNS = ['padj', 'pvalue', 'pval', 'p_value', 'p-value']
+FC_COLUMNS = ['log2foldchange', 'logfc', 'log2fc', 'logfc_mean', 'log2ratiochange_3c2vsiso_samplemean', 'correlation r']
 MOUSE_PREFIXES = ('ENSMUSG',)
 HUMAN_PREFIXES = ('ENSG',)
 
@@ -340,7 +340,7 @@ def process_deseq_results(df: pd.DataFrame, args,
                 continue
             break
     if not pval_col:
-        raise ValueError("Could not find a p-value column (e.g., padj or pvalue).")
+        print("Warning: No p-value column found. All genes will be color-coded based on fold change only.")
 
     fc_col = autodetect_column(df, FC_COLUMNS)
 
@@ -367,7 +367,12 @@ def process_deseq_results(df: pd.DataFrame, args,
             gene_symbol = safe_str(row[gene_symbol_col]) if gene_symbol_col else None
             display_name = gene_symbol or gene_id or f"gene_{idx}"
 
-            pvalue = float(row[pval_col]) if not pd.isna(row[pval_col]) else 1.0
+            # Handle p-value (may not exist for phosphoarray data)
+            if pval_col:
+                pvalue = float(row[pval_col]) if not pd.isna(row[pval_col]) else 1.0
+            else:
+                pvalue = 0.0  # Treat as significant when no p-value available
+
             log2fc = float(row[fc_col]) if fc_col and not pd.isna(row[fc_col]) else 0.0
             
             human_symbol = gene_symbol if species == 'human' else None
