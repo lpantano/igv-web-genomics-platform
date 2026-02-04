@@ -10,7 +10,8 @@ This guide covers everything you need to add new genomic datasets (ATAC-seq, RNA
 4. [Method 2: Manual Dataset Addition](#method-2-manual-dataset-addition)
 5. [Converting DESeq2 Results to BED Format](#converting-deseq2-results-to-bed-format)
 6. [Deploying to AWS](#deploying-to-aws)
-7. [Troubleshooting](#troubleshooting)
+7. [GitHub Actions Automation](#github-actions-automation)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -68,7 +69,23 @@ resources/tracks/
 
 ### Quick Start
 
-Use the automation script with pixi:
+**Preferred Method: Auto-scan all projects**
+
+Simply run the script without arguments to process all projects in the `data/` directory:
+
+```bash
+pixi run python scripts/automate_igv_tracks.py
+```
+
+This will:
+- Automatically detect all project folders in `data/`
+- Process each project recursively
+- Skip CSV files that already have corresponding BED files
+- Generate/update CSV and JSON files for each project
+
+**Alternative: Process a single project**
+
+For processing a specific project only:
 
 ```bash
 pixi run python scripts/automate_igv_tracks.py <project_name> <data_directory> --genome <genome>
@@ -77,47 +94,71 @@ pixi run python scripts/automate_igv_tracks.py <project_name> <data_directory> -
 **Examples:**
 
 ```bash
-# Add a new project with default hg38 genome
+# Process all projects in data/ directory (RECOMMENDED)
+pixi run python scripts/automate_igv_tracks.py
+
+# Process all projects with dry-run to preview changes
+pixi run python scripts/automate_igv_tracks.py --dry-run
+
+# Process a single project with default hg38 genome
 pixi run python scripts/automate_igv_tracks.py project3_abcb5 data/project3_abcb5/
 
-# Add project with specific genome
+# Process a single project with specific genome
 pixi run python scripts/automate_igv_tracks.py hbc04693_epigenetics data/project2_epigenetics/ --genome hg38
 
-# Add a mouse project
+# Process a single mouse project
 pixi run python scripts/automate_igv_tracks.py my_mouse_project data/my_mouse_project/ --genome mm10
 ```
 
-### Direct Python Usage
+### Options
 
-For more control with additional options:
+Available command-line options:
 
 ```bash
-pixi run python scripts/automate_igv_tracks.py <project_name> <data_directory> \
+# Auto-scan with specific genome (default: hg38)
+pixi run python scripts/automate_igv_tracks.py --genome mm10
+
+# Dry-run mode to preview changes without modifying files
+pixi run python scripts/automate_igv_tracks.py --dry-run
+
+# Specify custom IGV root directory
+pixi run python scripts/automate_igv_tracks.py --igv-root /path/to/igv
+
+# Process single project with all options
+pixi run python scripts/automate_igv_tracks.py project_name data/project_name/ \
   --genome hg38 \
-  --igv-root /Users/lop354/Science/skinpo1/app-igv-skinpo1
+  --igv-root /Users/lop354/Science/skinpo1/app-igv-skinpo1 \
+  --dry-run
 ```
 
 ### How the Pipeline Works
 
 The automation script:
 
-1. **File Discovery**:
-   - **ATAC-seq**: Finds `.bed`, `.narrowPeak`, `.broadPeak`, `.bw`, `.bigwig` files
-   - **RNA-seq**: Looks for existing `.bed` files first, then falls back to `DE_results*.csv` files
+1. **Project Discovery** (auto-scan mode):
+   - Scans `data/` directory for all immediate subdirectories
+   - Each subdirectory is treated as a separate project
+   - Processes each project independently
 
-2. **File Conversion**:
-   - Automatically runs `create_igv_bed.py` on DESeq2 CSV files
+2. **File Discovery** (per project):
+   - **ATAC-seq**: Recursively finds `.bed`, `.narrowPeak`, `.broadPeak`, `.bw`, `.bigwig` files
+   - **RNA-seq**: Recursively finds existing `.bed` files and `.csv` files for conversion
+
+3. **File Conversion**:
+   - Automatically runs `create_igv_bed.py` on CSV files that don't have corresponding BED files
    - Converts to BED format with color coding for differential expression
+   - Skips conversion if BED file already exists (avoids re-processing)
    - Saves conversion commands to `scripts/history_cmd.sh`
 
-3. **JSON Generation**:
+4. **JSON Generation**:
    - Creates or updates `resources/tracks/<project_name>.csv` with track metadata
    - Creates or updates `resources/tracks/<project_name>.json` with IGV configuration
    - Formats tracks with appropriate types (`annotation`, `wig`, `bed`)
 
-4. **Registry Update**:
+5. **Registry Update**:
    - Adds the new project JSON to `trackRegistry.json`
    - Registers tracks under the specified genome (default: hg38)
+   - Skips if project already registered
 
 ### Track Types Generated
 
@@ -377,6 +418,39 @@ aws cloudfront create-invalidation \
 
 ---
 
+## GitHub Actions Automation
+
+For fully automated track updates, use the GitHub Actions workflow that runs daily. See [GITHUB_ACTIONS.md](GITHUB_ACTIONS.md) for complete documentation.
+
+### Quick Start
+
+1. **Configure GitHub Secrets**:
+   - `AWS_ACCESS_KEY_ID`
+   - `AWS_SECRET_ACCESS_KEY`
+   - `S3_BUCKET_NAME`
+   - `CLOUDFRONT_DISTRIBUTION_ID`
+
+2. **Upload new files to S3**:
+   ```bash
+   aws s3 sync data/project1_reprogramming/ \
+     s3://${BUCKET_NAME}/data/project1_reprogramming/
+   ```
+
+3. **Wait for automation**: The workflow runs daily at midnight UTC, or trigger manually from GitHub Actions tab
+
+### What It Does
+
+- Mounts S3 data folder directly
+- Runs automation script on all projects
+- Converts new CSV files to BED format
+- Updates and syncs registry files
+- Fixes BigWig MIME types
+- Invalidates CloudFront cache
+
+For detailed information, see [GITHUB_ACTIONS.md](GITHUB_ACTIONS.md).
+
+---
+
 ## Troubleshooting
 
 ### Common Issues
@@ -418,19 +492,25 @@ aws cloudfront get-invalidation \
 
 ## Summary
 
-**For new projects with many files:** Use the automated pipeline
+**For all projects (RECOMMENDED):** Use the automated pipeline without arguments
+```bash
+pixi run python scripts/automate_igv_tracks.py
+```
+This processes all projects in `data/` directory automatically, skipping existing conversions.
+
+**For a single project:** Specify the project explicitly
 ```bash
 pixi run python scripts/automate_igv_tracks.py project_name data/project_name/
 ```
 
-**For small updates to existing projects:** Use manual addition
-1. Stage files in `data/`
-2. Add rows to project CSV
-3. Test locally
-4. Upload to S3 and invalidate CloudFront
+**For small metadata updates only:** Use manual addition
+1. Edit project CSV in `resources/tracks/`
+2. Test locally
+3. Upload to S3 and invalidate CloudFront
 
 **Always:**
 - Test locally first with `npx http-server -a localhost .`
-- Set correct MIME types for BigWig files
+- Use `--dry-run` flag to preview changes before applying
+- Set correct MIME types for BigWig files on S3
 - Invalidate CloudFront cache after uploads
 - Document conversion commands in `scripts/history_cmd.sh`

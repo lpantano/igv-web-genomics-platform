@@ -1,0 +1,125 @@
+name: Update IGV Tracks
+
+on:
+  schedule:
+    # Run daily at midnight UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch: # Allow manual triggering
+
+env:
+  BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+  AWS_REGION: us-east-1
+
+# Required for OIDC authentication
+permissions:
+  id-token: write   # Required for requesting JWT
+  contents: read    # Required for actions/checkout
+
+jobs:
+  update-tracks:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: github-actions-igv-tracks
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install s3fs-fuse
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y s3fs
+
+      - name: Create mount point and mount S3 bucket
+        run: |
+          mkdir -p ./data
+          # Mount S3 bucket data folder to local ./data
+          s3fs ${{ env.BUCKET_NAME }}:/data ./data \
+            -o url=https://s3-${{ env.AWS_REGION }}.amazonaws.com \
+            -o use_cache=/tmp \
+            -o allow_other \
+            -o uid=$(id -u) \
+            -o gid=$(id -g) \
+            -o umask=0022 \
+            -o enable_noobj_cache
+
+      - name: Setup Pixi
+        uses: prefix-dev/setup-pixi@v0.5.0
+        with:
+          pixi-version: latest
+          cache: true
+
+      - name: Run IGV track automation
+        run: |
+          echo "🚀 Starting IGV track automation..."
+          pixi run python scripts/automate_igv_tracks.py
+          echo "✅ Automation completed"
+
+      - name: Unmount S3 bucket
+        if: always()
+        run: |
+          fusermount -u ./data || true
+
+      - name: Sync updated registry files to S3
+        run: |
+          echo "📤 Uploading updated registry files to S3..."
+          aws s3 sync resources/tracks/ s3://${{ env.BUCKET_NAME }}/resources/tracks/ \
+            --exclude "*" \
+            --include "*.json" \
+            --include "*.csv" \
+            --delete
+          echo "✅ Registry files uploaded"
+
+      - name: Fix MIME types for BigWig files
+        run: |
+          echo "🔧 Fixing MIME types for BigWig files..."
+          
+          # Find all .bw and .bigwig files in the S3 bucket
+          aws s3 ls s3://${{ env.BUCKET_NAME }}/data/ --recursive | \
+            grep -E '\.(bw|bigwig)$' | \
+            awk '{print $4}' | \
+            while read -r file; do
+              echo "  Setting MIME type for: $file"
+              aws s3 cp "s3://${{ env.BUCKET_NAME }}/$file" \
+                "s3://${{ env.BUCKET_NAME }}/$file" \
+                --content-type "application/octet-stream" \
+                --metadata-directive REPLACE \
+                --no-progress
+            done
+          
+          echo "✅ MIME types updated"
+
+      - name: Create CloudFront invalidation
+        if: success()
+        run: |
+          echo "🔄 Creating CloudFront invalidation..."
+          
+          INVALIDATION_ID=$(aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/resources/tracks/*" \
+            --query 'Invalidation.Id' \
+            --output text)
+          
+          echo "Invalidation created: $INVALIDATION_ID"
+          echo "⏳ Waiting for invalidation to complete..."
+          
+          aws cloudfront wait invalidation-completed \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --id "$INVALIDATION_ID"
+          
+          echo "✅ CloudFront cache invalidated"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## IGV Track Update Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Bucket**: s3://${{ env.BUCKET_NAME }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Distribution**: https://$(aws cloudfront get-distribution --id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} --query 'Distribution.DomainName' --output text)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Timestamp**: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
