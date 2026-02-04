@@ -119,10 +119,11 @@ class IGVTrackAutomation:
         for pattern in ["**/*.bed", "**/*.genes.bed"]:
             bed_files.extend(self.data_dir.glob(pattern))
         
-        # # If no BED files found, look for DE results CSV files
-        # if not bed_files:
-        #     for pattern in ["**/DE_results*.csv", "**/*DE*.csv", "**/*differential*.csv"]:
-        #         de_csv_files.extend(self.data_dir.glob(pattern))
+        # Look for DE results CSV files
+        for pattern in ["**/*.csv"]:
+            csv_files = list(self.data_dir.glob(pattern))
+            # Filter out .DS_Store and other hidden files
+            de_csv_files.extend([f for f in csv_files if not f.name.startswith('.')])
         
         print(f"✓ Found {len(bed_files)} existing RNA-seq BED files")
         print(f"✓ Found {len(de_csv_files)} DE results CSV files")
@@ -155,6 +156,11 @@ class IGVTrackAutomation:
         """Convert DE results CSV to BED format using create_igv_bed.py."""
         # Generate output BED file path
         bed_file = csv_file.parent / f"{csv_file.stem}_genes.bed"
+        
+        # Skip if BED file already exists
+        if bed_file.exists():
+            print(f"✓ Skipping {csv_file.name} - {bed_file.name} already exists")
+            return bed_file
         
         if self.dry_run:
             print(f"[DRY RUN] Would convert {csv_file.name} to {bed_file.name}")
@@ -259,15 +265,14 @@ class IGVTrackAutomation:
                 # Find RNA-seq files
                 print("\n📁 Scanning for RNA-seq files...")
                 rna_beds, de_csv_files = self.find_rna_files()
-                # rnaseq_txt_files = self.find_rnaseq_txt_files()
                 
-                # Convert txt files to BED
-                # if rnaseq_txt_files:
-                #     print(f"\n🔄 Converting {len(rnaseq_txt_files)} DESeq2 txt files to BED...")
-                #     for txt_file in rnaseq_txt_files:
-                #         bed_file = self.convert_rnaseq_txt_to_bed(txt_file, hbc_id)
-                #         if bed_file:
-                #             rna_beds.append(bed_file)
+                # Convert CSV files to BED
+                if de_csv_files:
+                    print(f"\n🔄 Converting {len(de_csv_files)} CSV files to BED...")
+                    for csv_file in de_csv_files:
+                        bed_file = self.convert_de_to_bed(csv_file)
+                        if bed_file:
+                            rna_beds.append(bed_file)
                 
                 # Add ATAC-seq BED files to records
                 for bed_file in atac_beds:
@@ -518,14 +523,18 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
+  # Scan all projects in data/ directory automatically
+  python automate_igv_tracks.py
+  
+  # Process a specific project
   python automate_igv_tracks.py project3_abcb5 data/project3_abcb5/ --dry-run
   python automate_igv_tracks.py project2_epigenetics data/project2_epigenetics/ --genome hg38
   python automate_igv_tracks.py my_project /path/to/data --genome mm10 --igv-root /path/to/igv
         """
     )
     
-    parser.add_argument("project_name", help="Name of the project (used for JSON/CSV naming)")
-    parser.add_argument("data_directory", help="Directory containing subfolders with ATAC-seq and RNA-seq data files")
+    parser.add_argument("project_name", nargs='?', help="Name of the project (used for JSON/CSV naming). If omitted, scans all projects in data/")
+    parser.add_argument("data_directory", nargs='?', help="Directory containing subfolders with ATAC-seq and RNA-seq data files")
     parser.add_argument("--genome", default="hg38", help="Genome assembly (default: hg38)")
     parser.add_argument("--igv-root", help="Root directory of IGV web app (default: current directory)")
     parser.add_argument("--dry-run", action="store_true", help="Show what would be done without making changes")
@@ -533,14 +542,57 @@ Examples:
     args = parser.parse_args()
     
     try:
-        automation = IGVTrackAutomation(
-            project_name=args.project_name,
-            data_dir=args.data_directory,
-            genome=args.genome,
-            igv_root=args.igv_root,
-            dry_run=args.dry_run
-        )
-        automation.run_pipeline()
+        # Determine IGV root
+        igv_root = Path(args.igv_root) if args.igv_root else Path.cwd()
+        
+        # If no arguments provided, scan data/ directory for all projects
+        if not args.project_name and not args.data_directory:
+            data_root = igv_root / "data"
+            if not data_root.exists():
+                print(f"❌ Data directory not found: {data_root}")
+                sys.exit(1)
+            
+            # Get all immediate subfolders in data/ as projects
+            projects = [d for d in data_root.iterdir() if d.is_dir() and not d.name.startswith('.')]
+            
+            if not projects:
+                print(f"❌ No project folders found in {data_root}")
+                sys.exit(1)
+            
+            print(f"🔍 Found {len(projects)} project(s) in {data_root}")
+            for project_dir in sorted(projects):
+                project_name = project_dir.name
+                print(f"\n{'='*80}")
+                print(f"🚀 Processing project: {project_name}")
+                print(f"{'='*80}")
+                
+                automation = IGVTrackAutomation(
+                    project_name=project_name,
+                    data_dir=str(project_dir),
+                    genome=args.genome,
+                    igv_root=str(igv_root),
+                    dry_run=args.dry_run
+                )
+                automation.run_pipeline()
+            
+            print(f"\n{'='*80}")
+            print(f"✅ All {len(projects)} project(s) processed successfully!")
+            print(f"{'='*80}")
+            
+        else:
+            # Process single project with provided arguments
+            if not args.project_name or not args.data_directory:
+                print("❌ Error: Both project_name and data_directory are required when specifying a project")
+                sys.exit(1)
+            
+            automation = IGVTrackAutomation(
+                project_name=args.project_name,
+                data_dir=args.data_directory,
+                genome=args.genome,
+                igv_root=args.igv_root,
+                dry_run=args.dry_run
+            )
+            automation.run_pipeline()
         
     except Exception as e:
         print(f"❌ Error: {e}")
