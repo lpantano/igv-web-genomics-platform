@@ -30,164 +30,41 @@ jobs:
           role-session-name: github-actions-igv-tracks
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Install s3fs-fuse
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y s3fs
-
-      - name: Configure fuse for s3fs
-        run: |
-          # Allow non-root users to specify allow_other option
-          echo "user_allow_other" | sudo tee -a /etc/fuse.conf
-
-      - name: Create mount point and mount S3 bucket
-        run: |
-          echo "🔧 Preparing to mount S3 bucket..."
-          echo "Bucket: ${{ env.BUCKET_NAME }}"
-          echo "Region: ${{ env.AWS_REGION }}"
-          echo "Current directory: $(pwd)"
-          
-          # Verify AWS credentials are working
-          echo -e "\n🔑 Verifying AWS credentials..."
-          aws sts get-caller-identity || {
-            echo "❌ ERROR: AWS credentials not configured!"
-            exit 1
-          }
-          
-          # Test S3 bucket access
-          echo -e "\n📦 Testing S3 bucket access..."
-          aws s3 ls s3://${{ env.BUCKET_NAME }}/ || {
-            echo "❌ ERROR: Cannot access S3 bucket!"
-            exit 1
-          }
-          
-          # Create mount point
-          echo -e "\n📁 Creating mount point..."
-          mkdir -p ./data
-          echo "✅ Mount point created: $(pwd)/data"
-          
-          # Verify directory exists before mounting
-          if [ ! -d "./data" ]; then
-            echo "❌ ERROR: Failed to create ./data directory!"
-            exit 1
-          fi
-          
-          # Mount S3 bucket using session credentials from environment
-          echo -e "\n🔗 Mounting S3 bucket..."
-
-          # Debug: Check if session token is set (don't print the actual value)
-          echo "AWS_ACCESS_KEY_ID is set: $([ -n "$AWS_ACCESS_KEY_ID" ] && echo 'yes' || echo 'no')"
-          echo "AWS_SECRET_ACCESS_KEY is set: $([ -n "$AWS_SECRET_ACCESS_KEY" ] && echo 'yes' || echo 'no')"
-          echo "AWS_SESSION_TOKEN is set: $([ -n "$AWS_SESSION_TOKEN" ] && echo 'yes' || echo 'no')"
-
-          # s3fs with OIDC/session tokens requires explicit credential passing
-          # Create a password file with the session credentials
-          echo "${AWS_ACCESS_KEY_ID}:${AWS_SECRET_ACCESS_KEY}" > ~/.passwd-s3fs
-          chmod 600 ~/.passwd-s3fs
-
-          # Mount with session token support
-          s3fs ${{ env.BUCKET_NAME }}:/data ./data \
-            -o passwd_file=~/.passwd-s3fs \
-            -o url=https://s3.${{ env.AWS_REGION }}.amazonaws.com \
-            -o use_session_token \
-            -o use_cache=/tmp \
-            -o allow_other \
-            -o uid=$(id -u) \
-            -o gid=$(id -g) \
-            -o umask=0022 \
-            -o enable_noobj_cache \
-            -d
-
-          # Give s3fs a moment to complete mounting
-          sleep 3
-
-          # Check if mount succeeded
-          echo "Checking mount status..."
-          if mountpoint -q ./data; then
-            echo "✅ Mount successful"
-          else
-            echo "❌ Mount failed - checking debug info..."
-            dmesg | tail -20 || true
-            exit 1
-          fi
-          ls ./data
-
-      - name: Verify S3 mount
-        run: |
-          echo "📂 Verifying S3 mount..."
-          echo "Current directory: $(pwd)"
-          echo "Data directory path: $(pwd)/data"
-          
-          # Check if mount point exists
-          if [ ! -d "./data" ]; then
-            echo "❌ ERROR: ./data directory does not exist!"
-            exit 1
-          fi
-          
-          # Check if mount is successful
-          if ! mountpoint -q ./data; then
-            echo "⚠️  WARNING: ./data is not a mount point!"
-          else
-            echo "✅ ./data is properly mounted"
-          fi
-          
-          # List mount info
-          echo "\n📋 Mount information:"
-          mount | grep s3fs || echo "No s3fs mount found"
-          
-          # Check data directory contents
-          echo "\n📁 Contents of ./data directory:"
-          ls -lah ./data/ || echo "Cannot list ./data contents"
-          
-          # Count files in data directory
-          FILE_COUNT=$(find ./data -type f 2>/dev/null | wc -l)
-          echo "\n📊 Total files in ./data: $FILE_COUNT"
-          
-          if [ "$FILE_COUNT" -eq 0 ]; then
-            echo "⚠️  WARNING: No files found in ./data directory!"
-          else
-            echo "✅ Data directory contains files"
-          fi
-
       - name: Setup Pixi
         uses: prefix-dev/setup-pixi@v0.5.0
         with:
           pixi-version: latest
           cache: true
 
-      - name: Verify data before script execution
-        run: |
-          echo "🔍 Final verification before running script..."
-          echo "Current directory: $(pwd)"
-          echo "Absolute path to data: $(realpath ./data)"
-          
-          # Check if data directory is accessible
-          if [ ! -d "./data" ]; then
-            echo "❌ ERROR: ./data directory is not accessible!"
-            ls -la .
-            exit 1
-          fi
-          
-          # Show some sample files
-          echo "\n📁 Sample files in ./data (first 10):"
-          find ./data -type f 2>/dev/null | head -n 10 || echo "Cannot find files in ./data"
-          
-          echo "✅ Pre-execution verification complete"
-
       - name: Run IGV track automation
         run: |
-          echo "🚀 Starting IGV track automation..."
+          echo "🚀 Starting IGV track automation from S3..."
           echo "Working directory: $(pwd)"
-          echo "Data directory exists: $([ -d ./data ] && echo 'YES' || echo 'NO')"
+          echo "S3 Bucket: ${{ env.BUCKET_NAME }}"
           
-          pixi run python scripts/automate_igv_tracks.py
+          # Process project1_reprogramming
+          echo ""
+          echo "📊 Processing project1_reprogramming..."
+          pixi run python scripts/automate_igv_tracks.py project1_reprogramming \
+            --s3-bucket ${{ env.BUCKET_NAME }} \
+            --s3-prefix data/project1_reprogramming 
           
-          echo "✅ Automation completed"
-
-      - name: Unmount S3 bucket
-        if: always()
-        run: |
-          fusermount -u ./data || true
+          # Process project2_epigenetics
+          echo ""
+          echo "📊 Processing project2_epigenetics..."
+          pixi run python scripts/automate_igv_tracks.py project2_epigenetics \
+            --s3-bucket ${{ env.BUCKET_NAME }} \
+            --s3-prefix data/project2_epigenetics 
+          
+          # Process project3_abcb5
+          echo ""
+          echo "📊 Processing project3_abcb5..."
+          pixi run python scripts/automate_igv_tracks.py project3_abcb5 \
+            --s3-bucket ${{ env.BUCKET_NAME }} \
+            --s3-prefix data/project3_abcb5 
+          
+          echo ""
+          echo "✅ All projects processed successfully"
 
       - name: Sync updated registry files to S3
         run: |
@@ -199,22 +76,21 @@ jobs:
             --delete
           echo "✅ Registry files uploaded"
 
-      - name: Fix MIME types for BigWig files
+      - name: Set correct MIME types for data files
         run: |
-          echo "🔧 Fixing MIME types for BigWig files..."
+          echo "🔧 Setting correct MIME types for data files in S3..."
           
-          # Find all .bw and .bigwig files in the S3 bucket
-          aws s3 ls s3://${{ env.BUCKET_NAME }}/data/ --recursive | \
-            grep -E '\.(bw|bigwig)$' | \
-            awk '{print $4}' | \
-            while read -r file; do
-              echo "  Setting MIME type for: $file"
-              aws s3 cp "s3://${{ env.BUCKET_NAME }}/$file" \
-                "s3://${{ env.BUCKET_NAME }}/$file" \
-                --content-type "application/octet-stream" \
-                --metadata-directive REPLACE \
-                --no-progress
-            done
+          # Set MIME type for BigWig files (.bw and .bigwig)
+          echo "  📊 Setting MIME type for BigWig files..."
+          aws s3 cp s3://${{ env.BUCKET_NAME }}/data/ s3://${{ env.BUCKET_NAME }}/data/ \
+            --recursive --exclude "*" --include "*.bw" \
+            --content-type "application/octet-stream" \
+            --metadata-directive REPLACE
+          
+          aws s3 cp s3://${{ env.BUCKET_NAME }}/data/ s3://${{ env.BUCKET_NAME }}/data/ \
+            --recursive --exclude "*" --include "*.bigwig" \
+            --content-type "application/octet-stream" \
+            --metadata-directive REPLACE
           
           echo "✅ MIME types updated"
 

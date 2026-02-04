@@ -9,3 +9,5 @@ version = "0.1.0"
 
 [dependencies]
 pandas = ">=2.3.3,<3"
+boto = ">=2.49.0,<3"
+boto3 = ">=1.42.41,<2"
