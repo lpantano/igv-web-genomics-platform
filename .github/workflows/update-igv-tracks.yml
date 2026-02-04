@@ -35,6 +35,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y s3fs
 
+      - name: Configure fuse for s3fs
+        run: |
+          # Allow non-root users to specify allow_other option
+          echo "user_allow_other" | sudo tee -a /etc/fuse.conf
+
       - name: Create mount point and mount S3 bucket
         run: |
           mkdir -p ./data
