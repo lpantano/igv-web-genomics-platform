@@ -53,16 +53,76 @@ jobs:
             -o umask=0022 \
             -o enable_noobj_cache
 
+      - name: Verify S3 mount
+        run: |
+          echo "📂 Verifying S3 mount..."
+          echo "Current directory: $(pwd)"
+          echo "Data directory path: $(pwd)/data"
+          
+          # Check if mount point exists
+          if [ ! -d "./data" ]; then
+            echo "❌ ERROR: ./data directory does not exist!"
+            exit 1
+          fi
+          
+          # Check if mount is successful
+          if ! mountpoint -q ./data; then
+            echo "⚠️  WARNING: ./data is not a mount point!"
+          else
+            echo "✅ ./data is properly mounted"
+          fi
+          
+          # List mount info
+          echo "\n📋 Mount information:"
+          mount | grep s3fs || echo "No s3fs mount found"
+          
+          # Check data directory contents
+          echo "\n📁 Contents of ./data directory:"
+          ls -lah ./data/ || echo "Cannot list ./data contents"
+          
+          # Count files in data directory
+          FILE_COUNT=$(find ./data -type f 2>/dev/null | wc -l)
+          echo "\n📊 Total files in ./data: $FILE_COUNT"
+          
+          if [ "$FILE_COUNT" -eq 0 ]; then
+            echo "⚠️  WARNING: No files found in ./data directory!"
+          else
+            echo "✅ Data directory contains files"
+          fi
+
       - name: Setup Pixi
         uses: prefix-dev/setup-pixi@v0.5.0
         with:
           pixi-version: latest
           cache: true
 
+      - name: Verify data before script execution
+        run: |
+          echo "🔍 Final verification before running script..."
+          echo "Current directory: $(pwd)"
+          echo "Absolute path to data: $(realpath ./data)"
+          
+          # Check if data directory is accessible
+          if [ ! -d "./data" ]; then
+            echo "❌ ERROR: ./data directory is not accessible!"
+            ls -la .
+            exit 1
+          fi
+          
+          # Show some sample files
+          echo "\n📁 Sample files in ./data (first 10):"
+          find ./data -type f 2>/dev/null | head -n 10 || echo "Cannot find files in ./data"
+          
+          echo "✅ Pre-execution verification complete"
+
       - name: Run IGV track automation
         run: |
           echo "🚀 Starting IGV track automation..."
+          echo "Working directory: $(pwd)"
+          echo "Data directory exists: $([ -d ./data ] && echo 'YES' || echo 'NO')"
+          
           pixi run python scripts/automate_igv_tracks.py
+          
           echo "✅ Automation completed"
 
       - name: Unmount S3 bucket
