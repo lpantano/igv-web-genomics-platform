@@ -483,25 +483,49 @@ class IGVTrackAutomation:
                 print("\n📁 Scanning for RNA-seq files...")
                 rna_beds, de_csv_files = self.find_rna_files()
                 
-                # Convert CSV files to BED
+                # Convert CSV files to BED and track new BEDs
+                converted_beds = []
                 if de_csv_files:
                     print(f"\n🔄 Converting {len(de_csv_files)} CSV files to BED...")
                     for csv_file in de_csv_files:
                         bed_file = self.convert_de_to_bed(csv_file, is_s3_key=self.s3_mode)
                         if bed_file:
-                            rna_beds.append(bed_file)
+                            converted_beds.append(bed_file)
+                
+                # Combine all BED files and remove duplicates
+                # Use string representation to compare paths (handles both Path objects and S3 keys)
+                all_rna_beds = list(rna_beds) + converted_beds
+                unique_rna_beds = []
+                seen_paths = set()
+                for bed_file in all_rna_beds:
+                    bed_str = str(bed_file)
+                    if bed_str not in seen_paths:
+                        seen_paths.add(bed_str)
+                        unique_rna_beds.append(bed_file)
+                
+                # Track all added files to prevent duplicates across track types
+                added_files = set()
                 
                 # Add ATAC-seq BED files to records
                 for bed_file in atac_beds:
-                    track_records.append(self.create_track_record(bed_file, "bed", folder_name, hbc_id))
+                    file_str = str(bed_file)
+                    if file_str not in added_files:
+                        added_files.add(file_str)
+                        track_records.append(self.create_track_record(bed_file, "bed", folder_name, hbc_id))
                 
                 # Add ATAC-seq BigWig files to records
                 for bw_file in atac_bws:
-                    track_records.append(self.create_track_record(bw_file, "wig", folder_name, hbc_id))
+                    file_str = str(bw_file)
+                    if file_str not in added_files:
+                        added_files.add(file_str)
+                        track_records.append(self.create_track_record(bw_file, "wig", folder_name, hbc_id))
                 
-                # Add RNA-seq BED files to records
-                for bed_file in rna_beds:
-                    track_records.append(self.create_track_record(bed_file, "annotation", folder_name, hbc_id))
+                # Add RNA-seq BED files to records (using deduplicated list)
+                for bed_file in unique_rna_beds:
+                    file_str = str(bed_file)
+                    if file_str not in added_files:
+                        added_files.add(file_str)
+                        track_records.append(self.create_track_record(bed_file, "annotation", folder_name, hbc_id))
                 
             finally:
                 # Restore original data_dir/prefix
