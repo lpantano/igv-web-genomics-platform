@@ -80,15 +80,19 @@ jobs:
           echo "AWS_SECRET_ACCESS_KEY is set: $([ -n "$AWS_SECRET_ACCESS_KEY" ] && echo 'yes' || echo 'no')"
           echo "AWS_SESSION_TOKEN is set: $([ -n "$AWS_SESSION_TOKEN" ] && echo 'yes' || echo 'no')"
 
-          # s3fs with OIDC/session tokens requires explicit credential passing
-          # Create a password file with the session credentials (access_key:secret_key:session_token)
-          echo "${AWS_ACCESS_KEY_ID}:${AWS_SECRET_ACCESS_KEY}:${AWS_SESSION_TOKEN}" > ~/.passwd-s3fs
-          chmod 600 ~/.passwd-s3fs
+          # s3fs with session tokens requires ~/.aws/credentials file and use_session_token flag
+          mkdir -p ~/.aws
+          cat > ~/.aws/credentials <<EOF
+[default]
+aws_access_key_id = ${AWS_ACCESS_KEY_ID}
+aws_secret_access_key = ${AWS_SECRET_ACCESS_KEY}
+aws_session_token = ${AWS_SESSION_TOKEN}
+EOF
+          chmod 600 ~/.aws/credentials
 
           # Mount with session token support
-          # Note: When session token is included in passwd file (3 fields), s3fs uses it automatically
           s3fs ${{ env.BUCKET_NAME }}:/data ./data \
-            -o passwd_file=~/.passwd-s3fs \
+            -o use_session_token \
             -o url=https://s3.${{ env.AWS_REGION }}.amazonaws.com \
             -o use_cache=/tmp \
             -o allow_other \
