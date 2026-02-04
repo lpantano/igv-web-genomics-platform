@@ -2,7 +2,7 @@
 authors = ["Lorena Pantano <lorena.pantano@gmail.com>"]
 channels = ["conda-forge"]
 name = "app-igv-skinpo1"
-platforms = ["osx-arm64"]
+platforms = ["osx-arm64", "linux-64"]
 version = "0.1.0"
 
 [tasks]
