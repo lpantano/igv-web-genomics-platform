@@ -517,7 +517,8 @@ class IGVTrackAutomation:
         """Create a track record dictionary for CSV export (handles S3 URLs)."""
         # Determine URL based on mode
         if self.s3_mode:
-            url = f"{self.s3_base_url}/{file_path}"
+            # Use relative path from IGV root for CSV (data is synced locally)
+            url = f"./{file_path}"
         else:
             # Convert absolute path to relative path from IGV root
             try:
