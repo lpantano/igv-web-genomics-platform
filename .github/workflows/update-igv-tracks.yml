@@ -80,27 +80,23 @@ jobs:
           echo "AWS_SECRET_ACCESS_KEY is set: $([ -n "$AWS_SECRET_ACCESS_KEY" ] && echo 'yes' || echo 'no')"
           echo "AWS_SESSION_TOKEN is set: $([ -n "$AWS_SESSION_TOKEN" ] && echo 'yes' || echo 'no')"
 
-          # s3fs with session tokens requires ~/.aws/credentials file and use_session_token flag
-          mkdir -p ~/.aws
-          cat > ~/.aws/credentials <<EOF
-[default]
-aws_access_key_id = ${AWS_ACCESS_KEY_ID}
-aws_secret_access_key = ${AWS_SECRET_ACCESS_KEY}
-aws_session_token = ${AWS_SESSION_TOKEN}
-EOF
-          chmod 600 ~/.aws/credentials
+          # s3fs with OIDC/session tokens requires explicit credential passing
+          # Create a password file with the session credentials
+          echo "${AWS_ACCESS_KEY_ID}:${AWS_SECRET_ACCESS_KEY}" > ~/.passwd-s3fs
+          chmod 600 ~/.passwd-s3fs
 
           # Mount with session token support
           s3fs ${{ env.BUCKET_NAME }}:/data ./data \
-            -o use_session_token \
+            -o passwd_file=~/.passwd-s3fs \
             -o url=https://s3.${{ env.AWS_REGION }}.amazonaws.com \
+            -o use_session_token \
             -o use_cache=/tmp \
             -o allow_other \
             -o uid=$(id -u) \
             -o gid=$(id -g) \
             -o umask=0022 \
             -o enable_noobj_cache \
-            -o dbglevel=info
+            -d
 
           # Give s3fs a moment to complete mounting
           sleep 3
@@ -192,7 +188,6 @@ EOF
         if: always()
         run: |
           fusermount -u ./data || true
-          rm -f ~/.passwd-s3fs || true
 
       - name: Sync updated registry files to S3
         run: |
