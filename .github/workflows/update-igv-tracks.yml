@@ -42,8 +42,38 @@ jobs:
 
       - name: Create mount point and mount S3 bucket
         run: |
+          echo "🔧 Preparing to mount S3 bucket..."
+          echo "Bucket: ${{ env.BUCKET_NAME }}"
+          echo "Region: ${{ env.AWS_REGION }}"
+          echo "Current directory: $(pwd)"
+          
+          # Verify AWS credentials are working
+          echo -e "\n🔑 Verifying AWS credentials..."
+          aws sts get-caller-identity || {
+            echo "❌ ERROR: AWS credentials not configured!"
+            exit 1
+          }
+          
+          # Test S3 bucket access
+          echo -e "\n📦 Testing S3 bucket access..."
+          aws s3 ls s3://${{ env.BUCKET_NAME }}/ || {
+            echo "❌ ERROR: Cannot access S3 bucket!"
+            exit 1
+          }
+          
+          # Create mount point
+          echo -e "\n📁 Creating mount point..."
           mkdir -p ./data
-          # Mount S3 bucket data folder to local ./data
+          echo "✅ Mount point created: $(pwd)/data"
+          
+          # Verify directory exists before mounting
+          if [ ! -d "./data" ]; then
+            echo "❌ ERROR: Failed to create ./data directory!"
+            exit 1
+          fi
+          
+          # Mount S3 bucket (let s3fs daemonize normally)
+          echo -e "\n🔗 Mounting S3 bucket..."
           s3fs ${{ env.BUCKET_NAME }}:/data ./data \
             -o url=https://s3-${{ env.AWS_REGION }}.amazonaws.com \
             -o use_cache=/tmp \
@@ -52,6 +82,13 @@ jobs:
             -o gid=$(id -g) \
             -o umask=0022 \
             -o enable_noobj_cache
+          
+          # Give s3fs a moment to complete mounting
+          sleep 3
+          
+          # Check if mount succeeded
+          echo "Checking mount status..."
+          ls ./data
 
       - name: Verify S3 mount
         run: |
