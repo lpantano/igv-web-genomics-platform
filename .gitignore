@@ -6,6 +6,10 @@
 # Ignore data directory (contains large genomic files)
 data/**
 
+# Environment configuration (handled locally only)
+.env
+aws-configs/.env
+
 # Ignore DESeq2 results and intermediate files
 *.csv
 *.tsv
