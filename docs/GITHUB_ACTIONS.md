@@ -1,81 +1,64 @@
 # GitHub Actions Automation
 
-This document describes the automated IGV track update workflow that runs daily via GitHub Actions.
+Technical documentation for the automated IGV track update workflow.
+
+**👤 For end users**: See **[ADDING_DATASETS.md](ADDING_DATASETS.md)** for how to use the workflow.
+
+---
 
 ## Overview
 
 The `update-igv-tracks.yml` workflow automatically:
-1. Mounts the S3 data bucket to access files
-2. Scans for new CSV files and converts them to BED format
-3. Updates track registry files (CSV and JSON)
-4. Syncs changes back to S3
-5. Fixes MIME types for BigWig files
-6. Invalidates CloudFront cache
 
-## Schedule
+1. Authenticates via OIDC (no stored credentials)
+2. Scans S3 for data files (BED, BigWig, CSV)
+3. Converts CSV files to BED format with color coding
+4. Generates track metadata and configuration files
+5. Syncs updated files back to S3
+6. Fixes MIME types for BigWig files
+7. Invalidates CloudFront cache
 
-- **Automatic**: Runs daily at midnight UTC (00:00)
-- **Manual**: Can be triggered manually from GitHub Actions tab
+**Trigger**: Manual only (via GitHub Actions tab)
 
-## Prerequisites
+---
 
-### Required GitHub Secrets
+## Required GitHub Secrets
 
-Configure these secrets in your repository settings (`Settings` → `Secrets and variables` → `Actions`):
+Configure in repository settings: `Settings` → `Secrets and variables` → `Actions`
 
-| Secret Name | Description | Example |
-|-------------|-------------|---------|
-| `AWS_ROLE_ARN` | ARN of the IAM role to assume via OIDC | `arn:aws:iam::123456789012:role/github-actions-igv-role` |
-| `S3_BUCKET_NAME` | S3 bucket name for IGV data storage | `hcbc-igv-web-skinpo1` |
+| Secret | Description | Example |
+|--------|-------------|---------|
+| `AWS_ROLE_ARN` | IAM role ARN for OIDC | `arn:aws:iam::123456789012:role/github-actions-igv-role` |
+| `S3_BUCKET_NAME` | S3 bucket name | `hcbc-igv-web-skinpo1` |
 | `CLOUDFRONT_DISTRIBUTION_ID` | CloudFront distribution ID | `E1234567890ABC` |
 
-**Note**: This workflow uses **OIDC (OpenID Connect)** for authentication instead of long-lived access keys, which is the current AWS best practice for GitHub Actions. This provides:
-- No long-lived credentials stored in GitHub
-- Temporary credentials that expire automatically
-- Fine-grained permissions tied to your repository
-- No need to rotate keys manually
+---
 
-### AWS OIDC Setup
+## AWS OIDC Setup (One-Time)
 
-Before using this workflow, you need to configure AWS to trust GitHub's OIDC provider. This is a one-time setup:
+### Why OIDC?
 
-#### Step 1: Create OIDC Identity Provider in AWS
+OIDC provides:
+
+- ✅ No long-lived credentials in GitHub
+- ✅ Temporary credentials that auto-expire
+- ✅ Fine-grained permissions
+- ✅ No manual key rotation
+
+### Step 1: Create OIDC Identity Provider
 
 In AWS IAM Console:
+
 1. Go to **IAM** → **Identity providers** → **Add provider**
 2. Select **OpenID Connect**
-3. Use these values:
-   - **Provider URL**: `https://token.actions.githubusercontent.com`
-   - **Audience**: `sts.amazonaws.com`
-4. Click **Add provider**
+3. **Provider URL**: `https://token.actions.githubusercontent.com`
+4. **Audience**: `sts.amazonaws.com`
+5. Click **Add provider**
 
-#### Step 2: Create IAM Role with Trust Policy
+### Step 2: Create IAM Role with Trust Policy
 
-Create a new IAM role and configure the trust policy to allow GitHub Actions from your repository.
+**Trust policy** (replace `YOUR-ACCOUNT-ID`):
 
-**Trust policy for specific branch (main):**
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Principal": {
-        "Federated": "arn:aws:iam::YOUR-ACCOUNT-ID:oidc-provider/token.actions.githubusercontent.com"
-      },
-      "Action": "sts:AssumeRoleWithWebIdentity",
-      "Condition": {
-        "StringEquals": {
-          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:hbc/app-igv-skinpo1:ref:refs/heads/main"
-        }
-      }
-    }
-  ]
-}
-```
-
-**Trust policy for any branch (recommended for testing):**
 ```json
 {
   "Version": "2012-10-17",
@@ -99,11 +82,9 @@ Create a new IAM role and configure the trust policy to allow GitHub Actions fro
 }
 ```
 
-Replace `YOUR-ACCOUNT-ID` with your AWS account ID.
+### Step 3: Attach Permissions Policy
 
-#### Step 3: Attach Permissions Policy
-
-Attach this permissions policy to the IAM role:
+**Permissions policy** (replace `YOUR-BUCKET-NAME`):
 
 ```json
 {
@@ -135,73 +116,117 @@ Attach this permissions policy to the IAM role:
 }
 ```
 
-Replace `YOUR-BUCKET-NAME` with your S3 bucket name.
+### Step 4: Add Role ARN to GitHub Secrets
 
-#### Step 4: Copy Role ARN to GitHub Secrets
+1. Copy role ARN from AWS IAM
+2. In GitHub: `Settings` → `Secrets and variables` → `Actions`
+3. Create secret: `AWS_ROLE_ARN` = `arn:aws:iam::123456789012:role/github-actions-igv-role`
 
-1. In AWS IAM, find your role and copy its ARN (e.g., `arn:aws:iam::123456789012:role/github-actions-igv-role`)
-2. In GitHub, go to **Settings** → **Secrets and variables** → **Actions**
-3. Create new secret `AWS_ROLE_ARN` with the role ARN
+---
 
-## How It Works
+## Workflow Details
 
-### Step-by-Step Process
+### How It Works
 
-1. **Checkout Code**: Clones the repository
+```
+GitHub triggers workflow
+  ↓
+Generates JWT token
+  ↓
+AWS validates token via OIDC
+  ↓
+Returns temporary credentials (session-only)
+  ↓
+Runs automation for each project:
+  - project1_reprogramming
+  - project2_epigenetics
+  - project3_abcb5
+  ↓
+Syncs registry files to S3
+  ↓
+Fixes BigWig MIME types
+  ↓
+Invalidates CloudFront cache
+```
 
-2. **Configure AWS via OIDC**: 
-   - GitHub generates a JWT (JSON Web Token)
-   - AWS validates the token against the trust policy
-   - AWS returns temporary credentials (valid for job duration only)
+### Adding New Projects
 
-3. **Mount S3 Bucket**: Uses `s3fs-fuse` to mount the S3 data folder as `./data/`
+Edit `.github/workflows/update-igv-tracks.yml`:
 
-4. **Run Automation**: Scans projects and converts CSV files to BED format
+```yaml
+- name: Run IGV track automation
+  run: |
+    # ... existing projects ...
 
-5. **Sync Registry Files**: Uploads updated metadata to S3
+    # Add new project
+    echo "📊 Processing project4_newproject..."
+    pixi run python scripts/automate_igv_tracks.py project4_newproject \
+      --s3-bucket ${{ env.BUCKET_NAME }} \
+      --s3-prefix data/project4_newproject
+```
 
-6. **Fix MIME Types**: Ensures BigWig files have correct content type
+Commit and push changes.
 
-7. **Invalidate CloudFront**: Clears cache so users see updates
-
-## Manual Trigger
-
-To manually run the workflow:
-
-1. Go to **Actions** tab in GitHub
-2. Select **Update IGV Tracks**
-3. Click **Run workflow**
-4. Select branch and click **Run workflow**
-
-## Security Best Practices
-
-✅ **Use OIDC** - No long-lived credentials
-✅ **Least privilege** - Only grant necessary permissions
-✅ **Scope trust policy** - Limit to specific repository
-✅ **Use secrets** - Never commit credentials
+---
 
 ## Troubleshooting
 
 ### OIDC Authentication Fails
 
-- Verify OIDC provider is set up in AWS
+**Symptoms**: "Error: AssumeRoleWithWebIdentity failed"
+
+**Solutions**:
+
+- Verify OIDC provider exists in AWS IAM
 - Check trust policy includes correct repository path
 - Ensure `AWS_ROLE_ARN` secret is correct
+- Verify role has necessary permissions
 
-### Permission Denied
+**Test OIDC setup**:
 
-- Verify IAM role has S3 and CloudFront permissions
-- Check role trust policy allows your repository
+Add to workflow:
 
-### Test OIDC Setup
-
-Add this step to verify authentication:
 ```yaml
 - name: Verify AWS identity
   run: aws sts get-caller-identity
 ```
 
+### Workflow Fails During Processing
+
+**Symptoms**: Red X, error in logs
+
+**Solutions**:
+
+- Check logs in GitHub Actions → Your run → "update-tracks" job
+- Verify S3 bucket permissions
+- Confirm CloudFront distribution ID is correct
+- Check for invalid CSV format in data files
+
+### Permission Denied Errors
+
+**Symptoms**: "Access Denied" when accessing S3 or CloudFront
+
+**Solutions**:
+
+- Verify IAM role permissions policy
+- Check S3 bucket exists and name matches `S3_BUCKET_NAME` secret
+- Ensure CloudFront distribution ID is correct
+
+---
+
+## Security Best Practices
+
+✅ **Use OIDC** - Never use long-lived access keys
+✅ **Least privilege** - Grant only necessary permissions
+✅ **Scope trust policy** - Limit to specific repository
+✅ **Monitor logs** - Review workflow execution logs regularly
+✅ **Rotate secrets** - If using any passwords, rotate periodically
+
+---
+
 ## Related Documentation
 
-- [ADDING_DATASETS.md](ADDING_DATASETS.md) - Dataset addition guide
-- [GitHub OIDC Documentation](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services)
+- **[ADDING_DATASETS.md](ADDING_DATASETS.md)** - User guide for adding datasets
+- **[DEVELOPMENT.md](DEVELOPMENT.md)** - Local development and manual workflows
+- **[AWS_DEPLOYMENT.md](AWS_DEPLOYMENT.md)** - AWS infrastructure setup
+- **[GitHub OIDC Docs](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services)** - Official GitHub documentation
