@@ -53,15 +53,15 @@ In this phase, we'll deploy the application publicly to verify everything works 
 
 ```bash
 # Set your bucket name (must be globally unique)
-# Change this to your preferred bucket name
-BUCKET_NAME="hcbc-igv-web-skinpo1"
+# Change this to your own preferred bucket name
+BUCKET_NAME="YOUR_BUCKET_NAME"
 REGION="us-east-1"
 
 # Create the bucket
 aws s3 mb s3://${BUCKET_NAME} --region ${REGION}
 ```
 
-**✏️ Note**: `hcbc-igv-web-skinpo1` is used as the example throughout this guide. Replace it with your chosen bucket name.
+**✏️ Note**: `YOUR_BUCKET_NAME` is used as a placeholder throughout this guide. Replace it with your own chosen bucket name wherever you see it.
 
 ### 1.2 Enable Static Website Hosting
 
@@ -85,13 +85,13 @@ Create a file named `bucket-policy.json` (or use the one in `aws-configs/bucket-
       "Effect": "Allow",
       "Principal": "*",
       "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::hcbc-igv-web-skinpo1/*"
+      "Resource": "arn:aws:s3:::YOUR_BUCKET_NAME/*"
     }
   ]
 }
 ```
 
-**✏️ Important**: Replace `hcbc-igv-web-skinpo1` with your actual bucket name from Step 1.1.
+**✏️ Important**: Replace `YOUR_BUCKET_NAME` with your actual bucket name from Step 1.1.
 
 Apply the policy:
 
@@ -155,7 +155,7 @@ You can create the distribution using either the **AWS Console** (easier) or **A
 2. Click **"Create Distribution"**
 
 3. **Origin Settings:**
-   - **Origin domain**: Select your S3 bucket from the dropdown (e.g., `hcbc-igv-web-skinpo1.s3.us-east-1.amazonaws.com`)
+   - **Origin domain**: Select your S3 bucket from the dropdown (e.g., `YOUR_BUCKET_NAME.s3.us-east-1.amazonaws.com`)
    - **Origin path**: (leave empty)
    - **Name**: `S3-igv-web` (auto-filled)
    - **Origin access**: **Public** (we'll secure this in Phase 2)
@@ -193,7 +193,7 @@ Create a configuration file `cloudfront-distribution-config.json`:
     "Items": [
       {
         "Id": "S3-igv-web",
-        "DomainName": "hcbc-igv-web-skinpo1.s3.us-east-1.amazonaws.com",
+        "DomainName": "YOUR_BUCKET_NAME.s3.YOUR_AWS_REGION.amazonaws.com",
         "CustomOriginConfig": {
           "HTTPPort": 80,
           "HTTPSPort": 443,
@@ -233,7 +233,7 @@ Create a configuration file `cloudfront-distribution-config.json`:
 }
 ```
 
-**✏️ Important**: Replace `hcbc-igv-web-skinpo1.s3.us-east-1.amazonaws.com` with your actual S3 bucket website endpoint.
+**✏️ Important**: Replace `YOUR_BUCKET_NAME.s3.YOUR_AWS_REGION.amazonaws.com` with your actual S3 bucket domain.
 
 Create the distribution:
 
@@ -332,13 +332,13 @@ Note your distribution details:
 ### 3.3 Update Environment Variables
 
 ```bash
-# Save these for future deployments
-export BUCKET_NAME="hcbc-igv-web-skinpo1"
-export DISTRIBUTION_ID="E1234567890ABC"  # Use your actual distribution ID
+# Save these for future deployments (replace with your actual values)
+export BUCKET_NAME="YOUR_BUCKET_NAME"
+export DISTRIBUTION_ID="YOUR_DISTRIBUTION_ID"
 
 # Optional: Add to your ~/.bashrc or ~/.zshrc
-echo "export BUCKET_NAME=\"hcbc-igv-web-skinpo1\"" >> ~/.bashrc
-echo "export DISTRIBUTION_ID=\"E1234567890ABC\"" >> ~/.bashrc
+echo "export BUCKET_NAME=\"YOUR_BUCKET_NAME\"" >> ~/.bashrc
+echo "export DISTRIBUTION_ID=\"YOUR_DISTRIBUTION_ID\"" >> ~/.bashrc
 ```
 
 ## Phase 1 - Step 4: Test Your Deployment
@@ -448,13 +448,14 @@ aws iam attach-role-policy \
 
 The Lambda function code is located in `aws-configs/lambda-auth.js` and now reads credentials from environment variables. Create or update a gitignored `.env` file alongside the Lambda code:
 
-```env
-# aws-configs/.env (do not commit!)
-BASIC_AUTH_USER=skinpo12026
-BASIC_AUTH_PASSWORD=Iswinterinboston!
+Copy the example file and fill in your own credentials:
+
+```bash
+cp aws-configs/.env.example aws-configs/.env
+# Edit aws-configs/.env and set your own username and password
 ```
 
-**✏️ Important**: Replace the sample values with your own secure credentials before deploying. Keep `.env` out of version control but include it when packaging the Lambda bundle so the variables are available at runtime (Lambda@Edge does not currently support native environment variables).
+**✏️ Important**: Never commit `.env` to version control — it contains sensitive credentials. Keep `.env` out of version control but include it when packaging the Lambda bundle so the variables are available at runtime (Lambda@Edge does not currently support native environment variables).
 
 ### 2.2 Package and Create Lambda Function
 
@@ -484,7 +485,7 @@ aws lambda create-function \
 
 **📝 Important**: Save the **Lambda Function ARN** with version from the output:
 ```
-"FunctionArn": "arn:aws:lambda:us-east-1:174717678032:function:igv-web-basic-auth:1"
+"FunctionArn": "arn:aws:lambda:us-east-1:YOUR_AWS_ACCOUNT_ID:function:igv-web-basic-auth:1"
 ```
 
 Note that the ARN ends with `:1` - this is the **published version number** required for Lambda@Edge.
@@ -568,9 +569,9 @@ aws cloudfront update-distribution \
 -----------------------------------
 |       UpdateDistribution        |
 +---------------------------------+
-|  E2926SW9LL6IPI                 |
+|  YOUR_DISTRIBUTION_ID           |
 |  InProgress                     |
-|  d3vmnhp176lfr2.cloudfront.net  |
+|  dXXXXXXXXXX.cloudfront.net     |
 +---------------------------------+
 ```
 
@@ -613,7 +614,7 @@ curl -I https://${CLOUDFRONT_DOMAIN}
 
 # Test 2: With correct credentials (should return 200 OK)
 echo -e "\n=== Test 2: With credentials (expect 200) ==="
-curl -I -u skinpo12026:Iswinterinboston! https://${CLOUDFRONT_DOMAIN}
+curl -I -u YOUR_USERNAME:YOUR_SECURE_PASSWORD https://${CLOUDFRONT_DOMAIN}
 ```
 
 **Expected Results**:
@@ -624,17 +625,16 @@ curl -I -u skinpo12026:Iswinterinboston! https://${CLOUDFRONT_DOMAIN}
 
 1. Open your CloudFront URL in a web browser:
    ```
-   https://d3vmnhp176lfr2.cloudfront.net
+   https://YOUR_CLOUDFRONT_DOMAIN
    ```
-   (Replace with your actual CloudFront domain)
 
 2. **You should see a Basic Authentication prompt**:
    - Browser will display: "Authentication Required" or "Sign in"
    - Shows realm: "IGV Web Application - Protected Access"
 
 3. **Enter credentials**:
-   - **Username**: `skinpo12026`
-   - **Password**: `Iswinterinboston!`
+   - **Username**: (the value you set in `aws-configs/.env`)
+   - **Password**: (the value you set in `aws-configs/.env`)
 
 4. **Application loads**: After successful authentication, the IGV-Web application should load normally
 
@@ -642,13 +642,13 @@ curl -I -u skinpo12026:Iswinterinboston! https://${CLOUDFRONT_DOMAIN}
 
 ```bash
 # Test with wrong password (expect 401)
-curl -I -u skinpo12026:WrongPassword https://${CLOUDFRONT_DOMAIN}
+curl -I -u YOUR_USERNAME:WrongPassword https://${CLOUDFRONT_DOMAIN}
 
 # Test with wrong username (expect 401)
-curl -I -u wronguser:Iswinterinboston! https://${CLOUDFRONT_DOMAIN}
+curl -I -u wronguser:YOUR_SECURE_PASSWORD https://${CLOUDFRONT_DOMAIN}
 
 # Test with authentication header directly (expect 200)
-AUTH_HEADER=$(echo -n "skinpo12026:Iswinterinboston!" | base64)
+AUTH_HEADER=$(echo -n "YOUR_USERNAME:YOUR_SECURE_PASSWORD" | base64)
 curl -I -H "Authorization: Basic ${AUTH_HEADER}" https://${CLOUDFRONT_DOMAIN}
 ```
 
@@ -760,7 +760,7 @@ aws lambda publish-version \
 After adding password protection, you need to ensure users cannot bypass authentication by accessing S3 directly. By default, the S3 bucket is publicly accessible, which means anyone can access files via the S3 URL:
 
 ```
-https://hcbc-igv-web-skinpo1.s3.us-east-1.amazonaws.com/index.html  ← BYPASSES PASSWORD!
+https://YOUR_BUCKET_NAME.s3.YOUR_AWS_REGION.amazonaws.com/index.html  ← BYPASSES PASSWORD!
 ```
 
 To prevent this, implement **CloudFront Origin Access Control (OAC)** to restrict S3 access to CloudFront only.
@@ -860,8 +860,8 @@ curl -I https://$(aws cloudfront get-distribution --id ${DISTRIBUTION_ID} --quer
 
 ### 7.5 Security Validation Checklist
 
-✅ **Direct S3 access blocked**: `https://hcbc-igv-web-skinpo1.s3.us-east-1.amazonaws.com/index.html` → 403 Forbidden
-✅ **CloudFront requires password**: `https://d3vmnhp176lfr2.cloudfront.net` → 401 Unauthorized
+✅ **Direct S3 access blocked**: `https://YOUR_BUCKET_NAME.s3.YOUR_AWS_REGION.amazonaws.com/index.html` → 403 Forbidden
+✅ **CloudFront requires password**: `https://YOUR_CLOUDFRONT_DOMAIN` → 401 Unauthorized
 ✅ **Password authentication works**: Correct credentials → 200 OK and application loads
 ✅ **No backdoor access**: All requests must go through CloudFront with Lambda@Edge authentication
 
@@ -975,9 +975,9 @@ Typical monthly costs for this setup:
 # Quick Reference Commands
 
 ```bash
-# Set environment variables (update with your values)
-export BUCKET_NAME="hcbc-igv-web-skinpo1"
-export DISTRIBUTION_ID="E1234567890ABC"
+# Set environment variables (replace with your actual values)
+export BUCKET_NAME="YOUR_BUCKET_NAME"
+export DISTRIBUTION_ID="YOUR_DISTRIBUTION_ID"
 export REGION="us-east-1"
 
 # Deploy/Update files
@@ -1039,7 +1039,7 @@ This two-phase approach ensures you catch any configuration issues before adding
     "Items": [
       {
         "Id": "S3-igv-web",
-        "DomainName": "igv-web-skinpo1.s3.us-east-1.amazonaws.com",
+        "DomainName": "YOUR_BUCKET_NAME.s3.YOUR_AWS_REGION.amazonaws.com",
         "S3OriginConfig": {
           "OriginAccessIdentity": ""
         }

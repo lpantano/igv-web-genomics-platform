@@ -14,10 +14,10 @@ Usage:
     
 Examples:
     # Local mode
-    python scripts/automate_igv_tracks.py project2_epigenetics data/project2_epigenetics/ --dry-run
-    
+    python scripts/automate_igv_tracks.py project1_example data/project1_example/ --dry-run
+
     # S3 mode
-    python scripts/automate_igv_tracks.py project3_abcb5 --s3-bucket my-igv-data --s3-prefix data/project3_abcb5 --dry-run
+    python scripts/automate_igv_tracks.py project1_example --s3-bucket my-igv-bucket --s3-prefix data/project1_example --dry-run
 """
 
 import sys
@@ -473,7 +473,7 @@ class IGVTrackAutomation:
             
             try:
                 folder_name = subfolder.name if not self.s3_mode else Path(subfolder).name
-                hbc_id = self._infer_hbc_id_from_path(subfolder)
+                experiment_id = self._infer_hbc_id_from_path(subfolder)
                 
                 # Find ATAC-seq files
                 print("\n📁 Scanning for ATAC-seq files...")
@@ -511,21 +511,21 @@ class IGVTrackAutomation:
                     file_str = str(bed_file)
                     if file_str not in added_files:
                         added_files.add(file_str)
-                        track_records.append(self.create_track_record(bed_file, "bed", folder_name, hbc_id))
+                        track_records.append(self.create_track_record(bed_file, "bed", folder_name, experiment_id))
                 
                 # Add ATAC-seq BigWig files to records
                 for bw_file in atac_bws:
                     file_str = str(bw_file)
                     if file_str not in added_files:
                         added_files.add(file_str)
-                        track_records.append(self.create_track_record(bw_file, "wig", folder_name, hbc_id))
+                        track_records.append(self.create_track_record(bw_file, "wig", folder_name, experiment_id))
                 
                 # Add RNA-seq BED files to records (using deduplicated list)
                 for bed_file in unique_rna_beds:
                     file_str = str(bed_file)
                     if file_str not in added_files:
                         added_files.add(file_str)
-                        track_records.append(self.create_track_record(bed_file, "annotation", folder_name, hbc_id))
+                        track_records.append(self.create_track_record(bed_file, "annotation", folder_name, experiment_id))
                 
             finally:
                 # Restore original data_dir/prefix
@@ -537,7 +537,7 @@ class IGVTrackAutomation:
         print(f"\n✓ Total tracks collected: {len(track_records)}")
         return track_records
     
-    def create_track_record(self, file_path: Path, track_type: str, folder_name: str, hbc_id: str) -> Dict[str, str]:
+    def create_track_record(self, file_path: Path, track_type: str, folder_name: str, experiment_id: str) -> Dict[str, str]:
         """Create a track record dictionary for CSV export (handles S3 URLs)."""
         # Determine URL based on mode
         if self.s3_mode:
@@ -556,7 +556,7 @@ class IGVTrackAutomation:
         
         record = {
             "Subfolder": folder_name,
-            "HBC_ID": hbc_id,
+            "Experiment_ID": experiment_id,
             "name": track_name,
             "type": track_type,
             "url": url
@@ -618,7 +618,7 @@ class IGVTrackAutomation:
             "description": f"Tracks from {self.project_name} project",
             "columns": [
                 "Subfolder",
-                "HBC_ID",
+                "Experiment_ID",
                 "name"
             ],
             "columnDefs": {
@@ -628,8 +628,8 @@ class IGVTrackAutomation:
                 "Subfolder": {
                     "title": "Source Folder"
                 },
-                "HBC_ID": {
-                    "title": "HBC ID"
+                "Experiment_ID": {
+                    "title": "Experiment ID"
                 }
             },
             "delimiter": ",",
@@ -683,21 +683,28 @@ class IGVTrackAutomation:
                 json.dump(registry, f, indent=2)
     
     def _infer_hbc_id_from_path(self, path: Path) -> str:
-        """Infer hbc id from path segments."""
+        """Infer experiment ID from path segments.
+
+        Supports common naming conventions:
+        - Prefix before first underscore: 'exp001_atacseq' -> 'exp001'
+        - Legacy HBC format: 'hbc04693_atacseq' -> 'hbc04693'
+        Falls back to the full folder name if no pattern matches.
+        """
         for part in path.parts:
-            m = re.match(r"(hbc\d+)", part, re.IGNORECASE)
+            # Extract prefix before the first underscore (generic convention)
+            m = re.match(r"^([^_]+)_", part)
             if m:
                 return m.group(1)
         return path.name
     
-    def convert_rnaseq_txt_to_bed(self, txt_file: Path, hbc_id: str) -> Optional[Path]:
-        """Convert DESeq2 tab-delimited txt to BED named hbcXXX_<contrast>.bed."""
+    def convert_rnaseq_txt_to_bed(self, txt_file: Path, experiment_id: str) -> Optional[Path]:
+        """Convert DESeq2 tab-delimited txt to BED named <experiment_id>_<contrast>.bed."""
         contrast = self._extract_contrast(txt_file)
         if not contrast:
             print(f"✗ Could not parse contrast from {txt_file.name}")
             return None
 
-        bed_name = f"{hbc_id}_{contrast}.bed"
+        bed_name = f"{experiment_id}_{contrast}.bed"
         bed_file = txt_file.parent / bed_name
 
         if self.dry_run:
@@ -783,12 +790,12 @@ Examples:
   python automate_igv_tracks.py
   
   # Local mode: Process a specific project
-  python automate_igv_tracks.py project3_abcb5 data/project3_abcb5/ --dry-run
-  python automate_igv_tracks.py project2_epigenetics data/project2_epigenetics/ --genome hg38
-  
+  python automate_igv_tracks.py project1_example data/project1_example/ --dry-run
+  python automate_igv_tracks.py project1_example data/project1_example/ --genome hg38
+
   # S3 mode: Process project from S3 bucket
-  python automate_igv_tracks.py project3_abcb5 --s3-bucket my-igv-data --s3-prefix data/project3_abcb5 --dry-run
-  python automate_igv_tracks.py project2 --s3-bucket my-bucket --s3-prefix projects/project2 --genome mm10
+  python automate_igv_tracks.py project1_example --s3-bucket my-igv-bucket --s3-prefix data/project1_example --dry-run
+  python automate_igv_tracks.py project2_mouse --s3-bucket my-bucket --s3-prefix projects/project2_mouse --genome mm10
         """
     )
     

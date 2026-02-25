@@ -6,9 +6,17 @@
 # Ignore data directory (contains large genomic files)
 data/**
 
+# Exception: Keep example project directory structure visible
+!data/
+!data/project1_example/
+!data/project1_example/.gitkeep
+
 # Environment configuration (handled locally only)
 .env
 aws-configs/.env
+
+# Lambda deployment bundle (contains credentials; build locally before deploying)
+aws-configs/lambda-auth.zip
 
 # Ignore DESeq2 results and intermediate files
 *.csv
@@ -19,8 +27,12 @@ aws-configs/.env
 !annotation/*.csv
 !annotation/*.tsv
 
+# Exception: Allow example track CSV (template for new users)
+!resources/tracks/project1_example.csv
+
 # macOS system files
 .DS_Store
-hbc04693/*# pixi environments
+
+# pixi environments
 .pixi/*
 !.pixi/config.toml

@@ -5,8 +5,12 @@ set -e
 # This script syncs files to S3 and invalidates CloudFront cache
 
 # Configuration
-BUCKET_NAME="${BUCKET_NAME:-hcbc-igv-web-skinpo1}"
-DISTRIBUTION_ID="${DISTRIBUTION_ID:-E2926SW9LL6IPI}"
+# Set these environment variables before running, or they will be prompted interactively:
+#   export BUCKET_NAME="your-globally-unique-bucket-name"
+#   export DISTRIBUTION_ID="your-cloudfront-distribution-id"   # optional; set after Phase 1 setup
+#   export AWS_REGION="us-east-1"  # us-east-1 required if using Lambda@Edge
+BUCKET_NAME="${BUCKET_NAME:-}"
+DISTRIBUTION_ID="${DISTRIBUTION_ID:-}"
 REGION="${AWS_REGION:-us-east-1}"
 
 # Colors for output

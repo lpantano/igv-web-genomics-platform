@@ -7,7 +7,7 @@
     "Items": [
       {
         "Id": "S3-igv-web",
-        "DomainName": "hcbc-igv-web-skinpo1.s3.us-east-1.amazonaws.com",
+        "DomainName": "YOUR_BUCKET_NAME.s3.YOUR_AWS_REGION.amazonaws.com",
         "CustomOriginConfig": {
           "HTTPPort": 80,
           "HTTPSPort": 443,

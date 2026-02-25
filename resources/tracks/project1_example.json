@@ -1,0 +1,23 @@
+{
+  "label": "Project 1 Example",
+  "type": "custom-data-modal",
+  "description": "Tracks from project1_example. Add your project description here.",
+  "columns": [
+    "Subfolder",
+    "Experiment_ID",
+    "name"
+  ],
+  "columnDefs": {
+    "name": {
+      "title": "Track Name"
+    },
+    "Subfolder": {
+      "title": "Source Folder"
+    },
+    "Experiment_ID": {
+      "title": "Experiment ID"
+    }
+  },
+  "delimiter": ",",
+  "data": "resources/tracks/project1_example.csv"
+}

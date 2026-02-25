@@ -1,0 +1,5 @@
+Subfolder,Experiment_ID,name,type,url,height,displayMode,description
+exp1_atacseq,exp001,sample1_peaks,bed,data/project1_example/exp1_atacseq/sample1_peaks.bed,,,ATAC-seq peaks for sample1
+exp1_atacseq,exp001,sample1_signal,wig,data/project1_example/exp1_atacseq/sample1_signal.bw,100,,Coverage signal for sample1
+exp1_rnaseq,exp001,condA_vs_condB,bed,data/project1_example/exp1_rnaseq/condA_vs_condB.bed,,,DESeq2 DE genes (Red=Up Blue=Down Orange=Significant Gray=NS)
+exp1_rnaseq,exp001,condA_vs_condB,annotation,data/project1_example/exp1_rnaseq/condA_vs_condB.bed,120,EXPANDED,"Differential expression: condition A vs condition B"

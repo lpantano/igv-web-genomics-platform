@@ -31,12 +31,12 @@ Upload files using the web application interface to the S3 bucket.
 
 **Where to upload:**
 - Path: `data/<project_name>/<your_experiment_folder>/`
-- Current projects: `project1_reprogramming`, `project2_epigenetics`, `project3_abcb5`
-- Use descriptive folder names (e.g., `HBC04883_atacseq`, `experiment_2024_01`)
+- Current projects: `project1_example` (replace with your actual project names)
+- Use descriptive folder names (e.g., `exp001_atacseq`, `experiment_2024_01`)
 
 **Example:**
 ```
-data/project3_abcb5/HBC04883_atacseq/
+data/project1_example/exp001_atacseq/
   ├── peaks.bed
   └── signal.bigwig
 ```
@@ -47,7 +47,7 @@ data/project3_abcb5/HBC04883_atacseq/
 
 After uploading files:
 
-1. Go to [GitHub Actions](https://github.com/hbc/app-igv-skinpo1/actions)
+1. Go to **GitHub Actions** in your repository (`https://github.com/YOUR_GITHUB_ORG/YOUR_GITHUB_REPO/actions`)
 2. Click **"Update IGV Tracks"** (left sidebar)
 3. Click **"Run workflow"** button (top right)
 4. Select branch: **main**

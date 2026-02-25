@@ -35,33 +35,31 @@ jobs:
 
       - name: Run IGV track automation
         run: |
-          echo "🚀 Starting IGV track automation from S3..."
+          echo "Starting IGV track automation from S3..."
           echo "Working directory: $(pwd)"
           echo "S3 Bucket: ${{ env.BUCKET_NAME }}"
-          
-          # Process project1_reprogramming
+
+          # ---------------------------------------------------------------
+          # Add one block per project in your S3 bucket.
+          # Replace 'project1_example' with your actual project folder name,
+          # and 'data/project1_example' with the matching S3 prefix.
+          #
+          # Example for a second project:
+          #   echo ""
+          #   echo "Processing project2_myproject..."
+          #   pixi run python scripts/automate_igv_tracks.py project2_myproject \
+          #     --s3-bucket ${{ env.BUCKET_NAME }} \
+          #     --s3-prefix data/project2_myproject
+          # ---------------------------------------------------------------
+
           echo ""
-          echo "📊 Processing project1_reprogramming..."
-          pixi run python scripts/automate_igv_tracks.py project1_reprogramming \
+          echo "Processing project1_example..."
+          pixi run python scripts/automate_igv_tracks.py project1_example \
             --s3-bucket ${{ env.BUCKET_NAME }} \
-            --s3-prefix data/project1_reprogramming 
-          
-          # Process project2_epigenetics
+            --s3-prefix data/project1_example
+
           echo ""
-          echo "📊 Processing project2_epigenetics..."
-          pixi run python scripts/automate_igv_tracks.py project2_epigenetics \
-            --s3-bucket ${{ env.BUCKET_NAME }} \
-            --s3-prefix data/project2_epigenetics 
-          
-          # Process project3_abcb5
-          echo ""
-          echo "📊 Processing project3_abcb5..."
-          pixi run python scripts/automate_igv_tracks.py project3_abcb5 \
-            --s3-bucket ${{ env.BUCKET_NAME }} \
-            --s3-prefix data/project3_abcb5 
-          
-          echo ""
-          echo "✅ All projects processed successfully"
+          echo "All projects processed successfully"
 
       - name: Sync updated registry files to S3
         run: |

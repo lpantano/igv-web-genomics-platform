@@ -22,18 +22,15 @@ Use this guide if you need to:
 
 ```
 data/
-├── project1_reprogramming/
-├── project2_epigenetics/
-│   ├── hbc04693_atacseq/
-│   └── hbc04693_rnaseq/
-└── project3_abcb5/
+├── project1_example/               # Replace with your project names
+│   ├── exp1_atacseq/
+│   └── exp1_rnaseq/
+└── project2_myproject/
 
 resources/tracks/
-├── trackRegistry.json          # Main registry
-├── project2_epigenetics.csv    # Track metadata
-├── project2_epigenetics.json   # IGV configuration
-├── project3_abcb5.csv
-└── project3_abcb5.json
+├── trackRegistry.json              # Main registry
+├── project1_example.csv            # Track metadata (auto-generated)
+└── project1_example.json           # IGV configuration (auto-generated)
 ```
 
 **Key principles:**
@@ -62,7 +59,7 @@ pixi run python scripts/automate_igv_tracks.py
 **Process single project:**
 
 ```bash
-pixi run python scripts/automate_igv_tracks.py project3_abcb5 data/project3_abcb5/
+pixi run python scripts/automate_igv_tracks.py project1_example data/project1_example/
 ```
 
 **Dry-run mode:**
@@ -113,18 +110,18 @@ npx http-server -a localhost .
 
    ```bash
    pixi run python scripts/create_igv_bed.py \
-     data/project2_epigenetics/hbc04693_rnaseq/full_DE_results.csv \
-     data/project2_epigenetics/hbc04693_rnaseq/genes.bed \
+     data/project1_example/exp1_rnaseq/full_DE_results.csv \
+     data/project1_example/exp1_rnaseq/condA_vs_condB.bed \
      --species human
    ```
 
 3. **Edit CSV** (`resources/tracks/<project>.csv`):
 
-   Add row with columns: `Subfolder`, `HBC_ID`, `name`, `type`, `url`, `displayMode`, `height`, `description`
+   Add row with columns: `Subfolder`, `Experiment_ID`, `name`, `type`, `url`, `displayMode`, `height`, `description`
 
    Example:
    ```csv
-   hbc04693_atacseq,hbc04693_atacseq,ATAC_peaks,bed,data/project2_epigenetics/hbc04693_atacseq/peaks.bed,,100,ATAC-seq peaks
+   exp1_atacseq,exp001,ATAC_peaks,bed,data/project1_example/exp1_atacseq/peaks.bed,,100,ATAC-seq peaks
    ```
 
 4. **Test locally** (see above)
@@ -171,8 +168,8 @@ pixi run python scripts/create_igv_bed.py input.csv output.bed \
 ### Prerequisites
 
 ```bash
-export BUCKET_NAME="hcbc-igv-web-skinpo1"
-export DISTRIBUTION_ID="E1234567890ABC"
+export BUCKET_NAME="YOUR_BUCKET_NAME"
+export DISTRIBUTION_ID="YOUR_DISTRIBUTION_ID"
 ```
 
 ### Full Deployment
@@ -184,17 +181,17 @@ export DISTRIBUTION_ID="E1234567890ABC"
 ### Incremental Upload
 
 ```bash
-# Upload new data files
-aws s3 sync data/project3_abcb5/new_experiment/ \
-  s3://${BUCKET_NAME}/data/project3_abcb5/new_experiment/ \
+# Upload new data files (replace project1_example with your project name)
+aws s3 sync data/project1_example/new_experiment/ \
+  s3://${BUCKET_NAME}/data/project1_example/new_experiment/ \
   --exclude ".DS_Store"
 
 # Upload updated metadata
-aws s3 cp resources/tracks/project3_abcb5.csv \
-  s3://${BUCKET_NAME}/resources/tracks/project3_abcb5.csv
+aws s3 cp resources/tracks/project1_example.csv \
+  s3://${BUCKET_NAME}/resources/tracks/project1_example.csv
 
-aws s3 cp resources/tracks/project3_abcb5.json \
-  s3://${BUCKET_NAME}/resources/tracks/project3_abcb5.json
+aws s3 cp resources/tracks/project1_example.json \
+  s3://${BUCKET_NAME}/resources/tracks/project1_example.json
 
 # Upload registry
 aws s3 cp resources/tracks/trackRegistry.json \
@@ -215,7 +212,7 @@ aws s3 cp s3://${BUCKET_NAME}/data/project2/file.bigwig \
 ```bash
 aws cloudfront create-invalidation \
   --distribution-id ${DISTRIBUTION_ID} \
-  --paths "/resources/tracks/*" "/data/project3_abcb5/*"
+  --paths "/resources/tracks/*" "/data/project1_example/*"
 ```
 
 ---
@@ -238,7 +235,7 @@ aws cloudfront create-invalidation \
 pixi run python scripts/automate_igv_tracks.py --dry-run
 
 # Check S3 file exists
-aws s3 ls s3://${BUCKET_NAME}/data/project3_abcb5/
+aws s3 ls s3://${BUCKET_NAME}/data/project1_example/
 
 # Check CloudFront invalidation status
 aws cloudfront get-invalidation \

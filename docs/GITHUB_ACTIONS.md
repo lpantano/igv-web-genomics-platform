@@ -29,7 +29,7 @@ Configure in repository settings: `Settings` → `Secrets and variables` → `Ac
 | Secret | Description | Example |
 |--------|-------------|---------|
 | `AWS_ROLE_ARN` | IAM role ARN for OIDC | `arn:aws:iam::123456789012:role/github-actions-igv-role` |
-| `S3_BUCKET_NAME` | S3 bucket name | `hcbc-igv-web-skinpo1` |
+| `S3_BUCKET_NAME` | S3 bucket name | `my-igv-web-bucket` |
 | `CLOUDFRONT_DISTRIBUTION_ID` | CloudFront distribution ID | `E1234567890ABC` |
 
 ---
@@ -71,7 +71,7 @@ In AWS IAM Console:
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
         "StringLike": {
-          "token.actions.githubusercontent.com:sub": "repo:hbc/app-igv-skinpo1:*"
+          "token.actions.githubusercontent.com:sub": "repo:YOUR_GITHUB_ORG/YOUR_GITHUB_REPO:*"
         },
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
@@ -137,10 +137,9 @@ AWS validates token via OIDC
   ↓
 Returns temporary credentials (session-only)
   ↓
-Runs automation for each project:
-  - project1_reprogramming
-  - project2_epigenetics
-  - project3_abcb5
+Runs automation for each configured project:
+  - project1_example
+  - (add more in .github/workflows/update-igv-tracks.yml)
   ↓
 Syncs registry files to S3
   ↓
@@ -158,11 +157,11 @@ Edit `.github/workflows/update-igv-tracks.yml`:
   run: |
     # ... existing projects ...
 
-    # Add new project
-    echo "📊 Processing project4_newproject..."
-    pixi run python scripts/automate_igv_tracks.py project4_newproject \
+    # Add your new project (replace project2_myproject with your folder name)
+    echo "Processing project2_myproject..."
+    pixi run python scripts/automate_igv_tracks.py project2_myproject \
       --s3-bucket ${{ env.BUCKET_NAME }} \
-      --s3-prefix data/project4_newproject
+      --s3-prefix data/project2_myproject
 ```
 
 Commit and push changes.
